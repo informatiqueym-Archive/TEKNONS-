@@ -102,7 +102,41 @@ export const CATS = [
   {id:'logistics', hue:28, name:{en:'Logistics & Delivery',fr:'Logistique et livraison'}, d:{en:'Fleet tracking, dispatch and delivery apps.',fr:'Suivi de flotte, dispatch et apps de livraison.'}},
   {id:'ai', hue:280, name:{en:'AI & Automation',fr:'IA et automatisation'}, d:{en:'Chatbots, document AI and workflow automation.',fr:'Chatbots, IA documentaire et automatisation.'}},
 ];
+// Teknons' own platforms: real products with real screenshots. Set each live demo link in Admin → Solutions.
+export const PLATFORMS = [
+  {id:'teknons-ecole', name:'Teknons École', cat:'education', type:'Software', price:1, weeks:'1–2', layout:'lms', hue:150, badge:'Teknons', n:9,
+   t:{en:'Complete school management for nursery, primary, secondary and university: enrolment, marks, report cards, fees by Mobile Money and a parents’ portal.',fr:'Gestion scolaire complète, de la maternelle à l’université : inscriptions, notes, bulletins, pensions par Mobile Money et portail parents.'},
+   f:{en:['Enrolment, student files and online admission','Marks, report cards and class councils (sequences, terms or LMD)','Fees and instalments, paid by MTN MoMo and Orange Money','Roll call and gate scanning with student-card QR codes','Parents’ portal on the phone: marks, absences, fees','Timetable, library, e-learning and early-warning alerts'],fr:['Inscriptions, dossiers élèves et admission en ligne','Notes, bulletins et conseils de classe (séquences, trimestres ou LMD)','Pensions et tranches payées par MTN MoMo et Orange Money','Appel et contrôle au portail avec carte élève à QR code','Portail parents sur téléphone : notes, absences, pensions','Emploi du temps, bibliothèque, e-learning et alertes précoces']},
+   s:['Node.js','SQLite','PWA offline','Mobile Money'],
+   screens:[['Dashboard','Tableau de bord'],['Fees till','Caisse des pensions'],['Grade sheet','Saisie des notes'],['Roll call','Appel'],['Early warning','Alertes précoces'],['Parents’ portal','Portail parents'],['Pay fees by MoMo','Pension par MoMo'],['University (LMD)','Université (LMD)'],['Parent app','Appli parents']]},
+  {id:'teknons-sante', name:'Teknons Santé', cat:'health', type:'Software', price:1, weeks:'1–2', layout:'dash', hue:172, badge:'Teknons', n:9,
+   t:{en:'Clinic and hospital management: front desk and queue, consultations, lab, pharmacy, wards, cashier, insurers and a patient portal.',fr:'Gestion de clinique et d’hôpital : accueil et file d’attente, consultations, labo, pharmacie, hospitalisation, caisse, assureurs et portail patient.'},
+   f:{en:['Front desk, queue and waiting-room TV screen','Consultations, prescriptions with safety checks and QR verification','Lab and imaging worklist with printed reports','Pharmacy dispensing and stock','Wards, beds and nurse rounds on the phone','Cashier, insurers and claims, MoMo payments, online booking and teleconsultation'],fr:['Accueil, file d’attente et écran TV de salle d’attente','Consultations, ordonnances sécurisées et vérification par QR code','Liste de travail labo et imagerie avec comptes rendus imprimés','Dispensation pharmacie et stock','Hospitalisation, lits et tournées infirmières sur téléphone','Caisse, assureurs et tiers payant, paiement MoMo, rendez-vous en ligne et téléconsultation']},
+   s:['Node.js','SQLite','PWA offline','Mobile Money'],
+   screens:[['Dashboard','Tableau de bord'],['Front desk queue','File d’accueil'],['Consultation','Consultation'],['Wards and beds','Lits et services'],['Pharmacy','Pharmacie'],['Cashier','Caisse'],['Online booking','Rendez-vous en ligne'],['Patient portal','Portail patient'],['Patient app','Appli patient']]},
+  {id:'teknons-resto', name:'Teknons Resto', cat:'hospitality', type:'Software', price:1, weeks:'1–2', layout:'shop', hue:12, badge:'Teknons', n:9,
+   t:{en:'Restaurant, bar and lounge management: floor plan, waiter orders on the phone, kitchen screens, QR menu, online ordering, stock and cash.',fr:'Gestion de restaurant, bar et lounge : plan de salle, commandes serveurs sur téléphone, écrans cuisine, menu QR, commande en ligne, stock et caisse.'},
+   f:{en:['Floor plan and orders from the waiter’s phone','Kitchen and bar screens with sound','QR menu at the table, guests pay by MoMo','Online ordering, delivery tracking and table booking','Menu, recipe cards and smart purchase plan','Cash drawer, Z report, sales and forecasts'],fr:['Plan de salle et commandes depuis le téléphone du serveur','Écrans cuisine et bar avec signal sonore','Menu QR à table, paiement client par MoMo','Commande en ligne, suivi de livraison et réservation','Carte, fiches recettes et plan d’achat intelligent','Tiroir-caisse, rapport Z, ventes et prévisions']},
+   s:['Node.js','SQLite','PWA offline','Mobile Money'],
+   screens:[['Dashboard','Tableau de bord'],['Floor plan','Plan de salle'],['Order screen','Prise de commande'],['Kitchen display','Écran cuisine'],['Purchase plan','Plan d’achat'],['Online ordering','Commande en ligne'],['QR menu at the table','Menu QR à table'],['Guest pays by MoMo','Paiement MoMo'],['Waiter phone','Téléphone serveur']]},
+  {id:'teknons-hotel', name:'Teknons Hôtel', cat:'hospitality', type:'Software', price:1, weeks:'1–2', layout:'calendar', hue:35, badge:'Teknons', n:9,
+   t:{en:'Hotel management: room planning, front desk, housekeeping, restaurant and spa, direct booking engine and a guest app.',fr:'Gestion hôtelière : planning des chambres, réception, ménage, restaurant et spa, moteur de réservation directe et appli client.'},
+   f:{en:['Room planning, check-in and check-out','Housekeeping board','Restaurant, bar, kitchen and spa billed to the room','Direct booking engine for your website','Guest app with room service','Key-card locks, MoMo payments and reports'],fr:['Planning des chambres, arrivées et départs','Tableau du ménage','Restaurant, bar, cuisine et spa facturés à la chambre','Moteur de réservation directe pour votre site','Appli client avec room service','Serrures à carte, paiement MoMo et rapports']},
+   s:['Node.js','SQLite','PWA offline','Mobile Money'],
+   screens:[['Dashboard','Tableau de bord'],['Room planning','Planning'],['Check-out','Départ'],['Housekeeping','Ménage'],['Restaurant','Restaurant'],['Spa','Spa'],['Reports','Rapports'],['Booking engine','Réservation en ligne'],['Guest app','Appli client']]},
+  {id:'teknons-pos', name:'Teknons POS', cat:'ecommerce', type:'Software', price:1, weeks:'1', layout:'shop', hue:20, badge:'Teknons', n:9,
+   t:{en:'Point of sale for shops and supermarkets: fast barcode till, customer screen, stock, labels, customer credit and reports.',fr:'Caisse pour boutiques et supermarchés : encaissement rapide par code-barres, écran client, stock, étiquettes, crédits clients et rapports.'},
+   f:{en:['Fast till with barcode scanner or phone camera','Cash, card, MTN MoMo and Orange Money','Customer display screen','Stock, suppliers and low-stock alerts','Price labels and receipts','Sales reports and phone dashboard'],fr:['Caisse rapide avec scanner ou caméra du téléphone','Espèces, carte, MTN MoMo et Orange Money','Écran client','Stock, fournisseurs et alertes de rupture','Étiquettes de prix et tickets','Rapports de ventes et tableau de bord sur téléphone']},
+   s:['Node.js','SQLite','PWA offline','Mobile Money'],
+   screens:[['Till','Caisse'],['Dashboard','Tableau de bord'],['Payment','Paiement'],['Customer screen','Écran client'],['Items','Articles'],['Stock','Stock'],['Reports','Rapports'],['Receipt','Ticket'],['Phone dashboard','Tableau sur téléphone']]},
+  {id:'teknons-compta', name:'Teknons Compta', cat:'fintech', type:'Software', price:1, weeks:'1', layout:'dash', hue:45, badge:'Teknons', n:4,
+   t:{en:'Accounting and invoicing for Cameroonian SMEs: SYSCOHADA, FCFA, VAT 19.25%, quotes, invoices and payment by Mobile Money.',fr:'Comptabilité et facturation pour les PME camerounaises : SYSCOHADA, FCFA, TVA 19,25 %, devis, factures et paiement par Mobile Money.'},
+   f:{en:['Quotes, invoices and credit notes in PDF','Mobile Money payment link on each invoice','Customers, suppliers and statements','Expenses, supplier bills and VAT','SYSCOHADA ledger, balance and reports','Live dashboard on the phone'],fr:['Devis, factures et avoirs en PDF','Lien de paiement Mobile Money sur chaque facture','Clients, fournisseurs et relevés','Dépenses, factures fournisseurs et TVA','Grand livre SYSCOHADA, balance et états','Tableau de bord en direct sur téléphone']},
+   s:['Node.js','SQLite','SYSCOHADA','Mobile Money'],
+   screens:[['Dashboard','Tableau de bord'],['Phone dashboard','Tableau sur téléphone'],['Customer pays by MoMo','Paiement client MoMo'],['Payment pending','Paiement en attente']]},
+];
 export const SAMPLE_SOL = [
+  ...PLATFORMS,
   {id:'aurum-corporate', name:'Aurum Corporate Suite', cat:'corporate', type:'Website', price:2500, weeks:'3–4', layout:'site', hue:40, badge:'Featured',
    t:{en:'A prestige multi-page corporate website with CMS, blog, careers and lead capture.',fr:'Un site corporate de prestige multi-pages avec CMS, blog, carrières et capture de contacts.'},
    f:{en:['Multi-page CMS you edit yourself','Careers and job applications','Lead forms connected to email or CRM','SEO, analytics and cookie consent','French and English ready','Blazing fast hosting'],fr:['CMS multi-pages modifiable par vous','Carrières et candidatures','Formulaires reliés à l’email ou au CRM','SEO, statistiques et consentement cookies','Prêt en français et anglais','Hébergement ultra rapide']}, s:['Next.js','Headless CMS','Coolify']},
@@ -158,8 +192,8 @@ export const SAMPLE_SOL = [
    t:{en:'A single high-impact landing page for a product, event or campaign.',fr:'Une page d’atterrissage à fort impact pour un produit, un événement ou une campagne.'},
    f:{en:['Conversion-focused design','Lead capture form','Analytics and pixels','A/B test ready','Fast global hosting','Copywriting support'],fr:['Design orienté conversion','Formulaire de contact','Statistiques et pixels','Prêt pour l’A/B test','Hébergement mondial rapide','Aide à la rédaction']}, s:['Astro','Tailwind','Coolify']},
 ];
-SAMPLE_SOL.forEach(s => { s.cover = `/img/sol-${s.id}.jpg`; s.shots = [...[1,2,3].map(k => `/img/shot-${s.id}-${k}.jpg`)]; });
-export const BADGE = {Featured:{en:'Featured',fr:'Vedette'},Enterprise:{en:'Enterprise',fr:'Entreprise'},New:{en:'New',fr:'Nouveau'}};
+SAMPLE_SOL.forEach(s => { s.cover = `/img/sol-${s.id}.jpg`; s.shots = Array.from({length: (s.n || 4) - 1}, (_, k) => `/img/shot-${s.id}-${k + 1}.jpg`); });
+export const BADGE = {Teknons:{en:'Teknons platform',fr:'Plateforme Teknons'},Featured:{en:'Featured',fr:'Vedette'},Enterprise:{en:'Enterprise',fr:'Entreprise'},New:{en:'New',fr:'Nouveau'}};
 // Portfolio: REPLACE with your real projects
 export const WORK = [
   {name:{en:'Your flagship platform',fr:'Votre plateforme phare'}, url:'your-platform.com', type:'Web App', layout:'dash', hue:40, t:{en:'Placeholder. Add the biggest web app you have built and the result it delivered.',fr:'Exemple. Ajoutez votre plus grande application web et les résultats obtenus.'}},
@@ -244,7 +278,7 @@ export const catOf = id => CATS.find(c => c.id === id);
 export const catName = id => L(catOf(id)?.name) || '';
 export const cv = (layout, hue) => `<canvas data-layout="${layout}" data-hue="${hue}" aria-hidden="true"></canvas>`;
 export const SAMPLE_IDS = new Set(SAMPLE_SOL.map(s => s.id));
-export const sampleDoc = s => ({id: s.id, name: s.name, cat: s.cat, type: s.type, price: s.price, weeks: s.weeks, badge: s.badge || '', t: {...s.t}, f: {en: [...s.f.en], fr: [...s.f.fr]}, s: [...s.s], shots: [...(s.shots || [])], cover: s.cover || '', demo: '', createdAt: 0});
+export const sampleDoc = s => ({id: s.id, name: s.name, cat: s.cat, type: s.type, price: s.price, weeks: s.weeks, badge: s.badge || '', t: {...s.t}, f: {en: [...s.f.en], fr: [...s.f.fr]}, s: [...s.s], shots: [...(s.shots || [])], cover: s.cover || '', demo: s.demo || '', createdAt: 0});
 export function normProject(d){
   const shots = (Array.isArray(d.shots) ? d.shots : []).map(safeImg).filter(Boolean);
   return { id: String(d.id), title: {en: d.title?.en || '', fr: d.title?.fr || ''}, client: d.client || '', url: d.url || '', year: d.year || '',
@@ -413,6 +447,7 @@ export function detailHtml(p){
         <dl class="kv"><dt>${t('type')}</dt><dd>${L(UI.types[p.type])}</dd><dt>${t('industry')}</dt><dd>${catName(p.cat)}</dd><dt>${t('delivery')}</dt><dd>${esc(p.weeks)} ${t('weeks')}</dd><dt>${t('own')}</dt><dd>${t('ownV')}</dd></dl>
         <a class="btn gold" href="${R('contact')}?solution=${encodeURIComponent(p.name)}">${t('req')}</a>
         ${demoLink(p) ? `<a class="btn" href="${demoLink(p).href}"${demoLink(p).ext ? ' target="_blank" rel="noopener"' : ''}>${icon('play', 18)} ${tt('View live demo', 'Voir la démo en direct')}</a>` : ''}
+        ${PLATFORMS.some(x => x.id === p.id) && safeUrl(p.demo) ? `<p class="muted" style="font-size:13.5px">${tt('Demo login', 'Connexion démo')}: <b>demo@teknons.cm</b> / <b>demo1234</b></p>` : ''}
         <a class="btn" href="#contact">${t('demo')}</a>
         <p class="muted" style="font-size:13.5px">${t('fine')}</p>
       </aside>
@@ -522,7 +557,8 @@ export function demoLink(p){
 export function demoScreens(p){
   const imgs = [...new Set([p.cover, ...(p.shots || [])].filter(Boolean))];
   const names = [tt('Overview', 'Vue d’ensemble'), tt('Dashboard', 'Tableau de bord'), tt('Workflow', 'Flux de travail'), tt('Reports', 'Rapports'), tt('Settings', 'Réglages'), tt('Mobile', 'Mobile')];
-  const list = imgs.map((src, i) => ({src, name: names[i] || `${tt('Screen', 'Écran')} ${i + 1}`}));
+  const base = SAMPLE_SOL.find(x => x.id === p.id), own = base && base.screens ? new Map([base.cover, ...base.shots].map((src, i) => [src, base.screens[i]])) : null;
+  const list = imgs.map((src, i) => ({src, name: (own && own.get(src) ? L({en: own.get(src)[0], fr: own.get(src)[1]}) : '') || names[i] || `${tt('Screen', 'Écran')} ${i + 1}`}));
   return hasVid(p) ? [{video: true, name: tt('Video tour', 'Visite vidéo')}, ...list] : list;
 }
 export function demoHtml(p){
@@ -537,7 +573,7 @@ export function demoHtml(p){
     </div>
     <div class="demo-main">
       <div class="demo-stage" id="demoStage">
-        <div class="bframe"><div class="bar"><i></i><i></i><i></i><span>${esc(p.id)}.demo.teknons.com</span></div>
+        <div class="bframe"><div class="bar"><i></i><i></i><i></i><span>${esc(host(p.demo) || 'demo.teknons.com')}</span></div>
           <div class="scr" id="demoScr">${sc.map((x, i) => `<div class="ds${i === 0 ? ' on' : ''}" data-i="${i}">${x.video ? playerHtml(p) : `<img src="${esc(x.src)}" alt="${esc(p.name)} · ${esc(x.name)}"${i ? ' loading="lazy"' : ''}>`}</div>`).join('')}</div></div>
         <button type="button" class="demo-nav prev" id="demoPrev" aria-label="${tt('Previous screen', 'Écran précédent')}">‹</button><button type="button" class="demo-nav next" id="demoNext" aria-label="${tt('Next screen', 'Écran suivant')}">›</button>
       </div>

@@ -38,6 +38,17 @@ ADMIN_PASSWORD=change-me npm start   # http://localhost:3000
 4. Persistent storage: mount a volume at **/data**. It holds `content.json` (projects, solutions, slider and settings), `messages.json` (contact requests and newsletter sign-ups) and `uploads/` (images and videos). Without it, content is lost on redeploy.
 5. If you upload large videos, raise the proxy body size limit in Coolify (Traefik) to match `MAX_VIDEO_MB`.
 
+## Teknons platforms and live demos
+
+The six Teknons platforms (École, Santé, Resto, Hôtel, POS, Compta) are built into the catalogue with their real screenshots (`src/lib/core.js`, `PLATFORMS`). They appear first on the home page, in the Solutions hub, and on the "management software" cards of the home page.
+
+Until a platform has a live demo, its "Live demo" button opens a click-through of its screenshots. To point it to a real running demo:
+
+1. Deploy the platform on Coolify with `SEED_DEMO=1` on its own subdomain (for example `ecole.demo.teknons.com`), following its `DEPLOY-COOLIFY.md`.
+2. In the admin, open **Solutions**, edit the platform, paste the address in **Demo link** and save.
+
+The solution page then shows the demo login (`demo@teknons.cm` / `demo1234`) under the button.
+
 ## Admin
 
 Open `/en/admin/` and sign in with `ADMIN_PASSWORD`. You can:
