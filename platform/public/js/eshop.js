@@ -3,6 +3,7 @@
 import { api } from './api.js';
 import { state, L, esc, money, num, dt, qs, icon, can, canAny, table, field, dialog, toast, showError, confirmDlg } from './ui.js';
 import { resetCatalog } from './pos.js';
+import { CONDITIONS, GRADES, DEFECTS, DEFECT_GROUPS, conditionLine } from './eshop-terms.js';
 
 export const routes = [];
 const R = (path, fn, live = false) => routes.push([path, fn, live]);
@@ -11,12 +12,15 @@ const ST = {
   new: ['warn', 'Nouvelle', 'New'], confirmed: ['info', 'Confirmée', 'Confirmed'], shipped: ['info', 'En livraison', 'Out for delivery'],
   delivered: ['ok', 'Livrée', 'Delivered'], cancelled: ['', 'Annulée', 'Cancelled'],
 };
-const PAY = { mtn_momo: 'MTN MoMo', orange_money: 'Orange Money', cod: 'À la livraison' };
-const PST = { unpaid: ['', 'À encaisser'], pending: ['info', 'Paiement en cours'], paid: ['ok', 'Payée'], failed: ['bad', 'Paiement échoué'] };
-const DELIV = { pickup: 'Retrait en boutique', city: 'Livraison en ville', other: 'Autre ville' };
-const COND = { neuf: 'Neuf (scellé)', comme_neuf: 'Comme neuf', tres_bon: 'Très bon état', bon: 'Bon état', correct: 'État correct' };
+const PAY = { mtn_momo: ['MTN MoMo', 'MTN MoMo'], orange_money: ['Orange Money', 'Orange Money'], cod: ['À la livraison', 'On delivery'] };
+const PST = { unpaid: ['', 'À encaisser', 'To collect'], pending: ['info', 'Paiement en cours', 'Payment pending'], paid: ['ok', 'Payée', 'Paid'], failed: ['bad', 'Paiement échoué', 'Payment failed'] };
+const DELIV = { pickup: ['Retrait en boutique', 'Store pickup'], city: ['Livraison en ville', 'City delivery'], other: ['Autre ville', 'Other city'] };
+const pay = (k) => L(...(PAY[k] || [k])); const deliv = (k) => L(...(DELIV[k] || [k]));
+const lg = () => (state.lang === 'en' ? 'en' : 'fr');
+const condName = (k) => CONDITIONS[k]?.[lg()] || k;
+const wantedTxt = (o) => (o.wanted_date ? `${new Date(`${o.wanted_date}T12:00:00Z`).toLocaleDateString(state.lang === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}${o.wanted_time ? ` · ${state.lang === 'en' ? o.wanted_time : o.wanted_time.replace(':', ' h ')}` : ''}` : '');
 const pillS = (s) => `<span class="pill ${ST[s]?.[0] || ''}">${esc(L(ST[s]?.[1] || s, ST[s]?.[2]))}</span>`;
-const pillP = (o) => `<span class="pill ${PST[o.payment_status]?.[0] || ''}">${esc(PST[o.payment_status]?.[1] || o.payment_status)}</span>`;
+const pillP = (o) => `<span class="pill ${PST[o.payment_status]?.[0] || ''}">${esc(L(PST[o.payment_status]?.[1] || o.payment_status, PST[o.payment_status]?.[2]))}</span>`;
 const when = (iso) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 const wa = (phone) => String(phone || '').replace(/\D/g, '').replace(/^(6\d{8})$/, '237$1');
 
@@ -47,13 +51,13 @@ R('/web/orders', async (ctx) => {
   const status = ctx.query.status ?? 'open';
   const { rows, counts } = await api.get(`/api/shop/web/orders${qs({ status })}`);
   const open = (counts.new || 0) + (counts.confirmed || 0) + (counts.shipped || 0);
-  const tabs = [['open', L('À traiter', 'To handle'), open], ['new', 'Nouvelles', counts.new], ['confirmed', 'Confirmées', counts.confirmed], ['shipped', 'En livraison', counts.shipped], ['delivered', 'Livrées', counts.delivered], ['cancelled', 'Annulées', counts.cancelled], ['', 'Toutes']];
+  const tabs = [['open', L('À traiter', 'To handle'), open], ['new', L('Nouvelles', 'New'), counts.new], ['confirmed', L('Confirmées', 'Confirmed'), counts.confirmed], ['shipped', L('En livraison', 'Out for delivery'), counts.shipped], ['delivered', L('Livrées', 'Delivered'), counts.delivered], ['cancelled', L('Annulées', 'Cancelled'), counts.cancelled], ['', L('Toutes', 'All')]];
   ctx.el.innerHTML = `<div class="filters"><div class="tabs">${tabs.map(([k, l, n]) => `<a href="#/web/orders${qs({ status: k || 'all' })}" class="${(status === 'all' ? '' : status) === k ? 'on' : ''}">${esc(l)}${n ? ` (${n})` : ''}</a>`).join('')}</div></div>
   ${table({ rows, href: (o) => `/web/order/${o.id}`, columns: [
     { label: 'N°', render: (o) => `<span class="mono">${esc(o.number)}</span><div class="muted sm">${when(o.created_at)}</div>` },
     { label: L('Client et articles', 'Customer & items'), render: (o) => `<b>${esc(o.name)}</b> <span class="muted sm">${esc(o.phone)}</span><div class="muted sm">${esc(o.items || '')}</div>` },
-    { label: L('Livraison', 'Delivery'), hideM: true, render: (o) => `${esc(DELIV[o.delivery])}<div class="muted sm">${esc(o.delivery === 'pickup' ? '' : o.city)}</div>` },
-    { label: 'Total', cls: 'r num', render: (o) => `<b>${money(o.total)}</b><div class="muted sm">${esc(PAY[o.payment_method])}</div>` },
+    { label: L('Livraison', 'Delivery'), render: (o) => `${esc(deliv(o.delivery))}${o.wanted_date ? `<div class="sm"><b>${esc(wantedTxt(o))}</b></div>` : ''}<div class="muted sm">${esc(o.delivery === 'pickup' ? '' : [o.area, o.delivery === 'other' ? o.city : ''].filter(Boolean).join(', ') || o.city)}</div>` },
+    { label: 'Total', cls: 'r num', render: (o) => `<b>${money(o.total)}</b><div class="muted sm">${esc(pay(o.payment_method))}</div>` },
     { label: L('Paiement', 'Payment'), hideM: true, render: pillP }, { label: L('Statut', 'Status'), render: (o) => pillS(o.status) }],
   empty: `<b>${L('Aucune commande ici', 'No orders here')}</b>${L('Les commandes passées sur la boutique en ligne arrivent ici, avec une alerte.', 'Orders placed on the online store arrive here, with an alert.')}` })}`;
 }, true);
@@ -62,8 +66,15 @@ R('/web/order/:id', async (ctx) => {
   const o = await api.get(`/api/shop/web/orders/${ctx.params.id}`);
   ctx.title(`${L('Commande', 'Order')} ${o.number}`);
   const phone = wa(o.phone);
-  const msg = {
-    new: `Bonjour ${o.name}, ${state.me.company.name} a bien reçu votre commande ${o.number} (${money(o.total)}). Nous vous rappelons pour confirmer.`,
+  const E = o.lang === 'en';
+  const msg = E ? {
+    new: `Hello ${o.name}, ${state.me.company.name} has received your order ${o.number} (${money(o.total)})${o.wanted_date ? ` for ${wantedTxt(o)}` : ''}. We will call you to confirm.`,
+    confirmed: `Hello ${o.name}, your order ${o.number} is confirmed and being prepared.`,
+    shipped: o.delivery === 'pickup' ? `Hello ${o.name}, your order ${o.number} is ready. You can pick it up at the shop.` : `Hello ${o.name}, your order ${o.number} is on its way. The driver will call you on arrival.`,
+    delivered: `Thank you ${o.name} for your purchase at ${state.me.company.name}! Keep your receipt for the warranty.`,
+    cancelled: `Hello ${o.name}, your order ${o.number} has been cancelled.`,
+  }[o.status] : {
+    new: `Bonjour ${o.name}, ${state.me.company.name} a bien reçu votre commande ${o.number} (${money(o.total)})${o.wanted_date ? ` pour ${wantedTxt(o)}` : ''}. Nous vous rappelons pour confirmer.`,
     confirmed: `Bonjour ${o.name}, votre commande ${o.number} est confirmée et en préparation.`,
     shipped: o.delivery === 'pickup' ? `Bonjour ${o.name}, votre commande ${o.number} est prête. Vous pouvez passer la récupérer en boutique.` : `Bonjour ${o.name}, votre commande ${o.number} est en route. Le livreur vous appelle à l'arrivée.`,
     delivered: `Merci ${o.name} pour votre achat chez ${state.me.company.name} ! Gardez votre ticket pour la garantie.`,
@@ -74,11 +85,14 @@ R('/web/order/:id', async (ctx) => {
   const canCancel = ['new', 'confirmed', 'shipped'].includes(o.status);
   ctx.actions(`${phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${phone}?text=${encodeURIComponent(msg || '')}">WhatsApp</a>` : ''}<a class="btn hide-m" href="#boutique/commande/${encodeURIComponent(o.token)}">${icon('eye')}${L('Vue client', 'Customer view')}</a>`);
   const steps = ['new', 'confirmed', 'shipped', 'delivered']; const idx = steps.indexOf(o.status);
-  ctx.el.innerHTML = `<div class="card"><div class="doc-head"><div><div class="muted">${esc(DELIV[o.delivery])} · ${when(o.created_at)}</div><h2 style="margin:2px 0">${esc(o.name)}</h2>
-      <div><a href="tel:+${phone}">${esc(o.phone)}</a>${o.email ? ` · ${esc(o.email)}` : ''}</div>${o.delivery !== 'pickup' ? `<div class="muted">${esc(o.address)}, ${esc(o.city)}</div>` : ''}${o.note ? `<p style="margin:8px 0 0">« ${esc(o.note)} »</p>` : ''}</div>
-      <div class="r"><div class="doc-amount">${money(o.total)}</div><div class="muted">${esc(PAY[o.payment_method])}</div><div style="margin-top:6px">${pillS(o.status)} ${pillP(o)}</div>
+  ctx.el.innerHTML = `<div class="card"><div class="doc-head"><div><div class="muted">${esc(deliv(o.delivery))} · ${L('commandée le', 'ordered')} ${when(o.created_at)}</div><h2 style="margin:2px 0">${esc(o.name)}</h2>
+      <div><a href="tel:+${phone}">${esc(o.phone)}</a>${o.email ? ` · ${esc(o.email)}` : ''}</div>${o.wanted_date ? `<div style="margin-top:8px;font-size:17px"><b>${esc(o.delivery === 'pickup' ? L('Passe en boutique', 'Comes to the shop') : o.delivery === 'other' ? L('Expédition', 'Dispatch') : L('Livrer', 'Deliver'))} : ${esc(wantedTxt(o))}</b></div>` : ''}
+      ${o.delivery !== 'pickup' ? `<div style="margin-top:4px">${esc([o.area, o.city].filter(Boolean).join(', ') || o.address)}</div>${o.landmark ? `<div class="muted">${L('Repère', 'Landmark')} : ${esc(o.landmark)}</div>` : ''}
+        ${o.lat != null ? `<div style="margin-top:6px"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}">${icon('eye')}${L('Voir la position sur la carte', 'Open location on the map')}</a></div>` : `<div class="muted sm">${L('Pas de position GPS : appelez le client pour le repère.', 'No GPS location: call the customer for directions.')}</div>`}` : ''}
+      ${o.note ? `<p style="margin:8px 0 0">« ${esc(o.note)} »</p>` : ''}${o.lang === 'en' ? `<div class="muted sm" style="margin-top:6px">${L('Le client a commandé en anglais.', 'The customer ordered in English.')}</div>` : ''}</div>
+      <div class="r"><div class="doc-amount">${money(o.total)}</div><div class="muted">${esc(pay(o.payment_method))}</div><div style="margin-top:6px">${pillS(o.status)} ${pillP(o)}</div>
       ${o.momo_tx ? `<div class="muted sm">Transaction ${esc(o.momo_tx)}</div>` : ''}${o.sale_id ? `<div style="margin-top:6px"><a href="#/pos/sale/${o.sale_id}">${L('Ticket', 'Receipt')} ${esc(o.sale_number || '')}</a></div>` : ''}</div></div>
-    ${o.status !== 'cancelled' ? `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px">${steps.map((s, i) => `<div style="text-align:center;font-size:13px;font-weight:600;color:${i <= idx ? 'var(--ink)' : 'var(--muted)'}"><div style="height:6px;border-radius:99px;margin-bottom:6px;background:${i <= idx ? 'var(--blue)' : 'var(--line)'}"></div>${esc(s === 'shipped' && o.delivery === 'pickup' ? 'Prête' : ST[s][1])}</div>`).join('')}</div>` : ''}
+    ${o.status !== 'cancelled' ? `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px">${steps.map((s, i) => `<div style="text-align:center;font-size:13px;font-weight:600;color:${i <= idx ? 'var(--ink)' : 'var(--muted)'}"><div style="height:6px;border-radius:99px;margin-bottom:6px;background:${i <= idx ? 'var(--blue)' : 'var(--line)'}"></div>${esc(s === 'shipped' && o.delivery === 'pickup' ? L('Prête', 'Ready') : L(ST[s][1], ST[s][2]))}</div>`).join('')}</div>` : ''}
     ${next.length || canCancel ? `<div class="row" style="justify-content:flex-end;margin-top:14px;flex-wrap:wrap">${canCancel ? `<button class="btn danger" id="cancel">${L('Annuler', 'Cancel')}</button>` : ''}${next.map(([s, l, c]) => `<button class="btn ${c}" data-to="${s}">${esc(l)}</button>`).join('')}</div>` : ''}</div>
   <h3 style="margin:18px 0 10px">${L('Articles', 'Items')}</h3>
   ${table({ rows: o.lines, columns: [{ label: L('Article', 'Product'), render: (l) => `<div class="row" style="flex-wrap:nowrap">${l.photo ? `<img src="${esc(l.photo)}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover">` : ''}<a href="#/web/item/${l.product_id}"><b>${esc(l.description)}</b></a></div>` },
@@ -91,7 +105,7 @@ R('/web/order/:id', async (ctx) => {
     const to = b.dataset.to;
     if (to === 'delivered' && o.payment_status !== 'paid') {
       const v = await dialog({ title: L('Encaisser la commande', 'Take payment'), submit: L('Livrée et encaissée', 'Delivered and paid'),
-        body: `<p style="margin-top:0">${L('Le client paie', 'The customer pays')} <b>${money(o.total)}</b>${o.delivery_fee ? ` (${L('dont livraison', 'incl. delivery')} ${money(o.delivery_fee)})` : ''}.</p><div class="form">${field({ name: 'payment_method', label: L('Moyen de paiement', 'Payment method'), type: 'select', options: [['cash', 'Espèces'], ['mtn_momo', 'MTN MoMo'], ['orange_money', 'Orange Money'], ['card', 'Carte bancaire']] })}</div>` });
+        body: `<p style="margin-top:0">${L('Le client paie', 'The customer pays')} <b>${money(o.total)}</b>${o.delivery_fee ? ` (${L('dont livraison', 'incl. delivery')} ${money(o.delivery_fee)})` : ''}.</p><div class="form">${field({ name: 'payment_method', label: L('Moyen de paiement', 'Payment method'), type: 'select', options: [['cash', L('Espèces', 'Cash')], ['mtn_momo', 'MTN MoMo'], ['orange_money', 'Orange Money'], ['card', L('Carte bancaire', 'Card')]] })}</div>` });
       if (v) setStatus(to, { payment_method: v.payment_method });
       return;
     }
@@ -106,18 +120,18 @@ R('/web/order/:id', async (ctx) => {
 // ---------------- Articles online ----------------
 R('/web/items', async (ctx) => {
   ctx.title(L('Articles en ligne', 'Online products'));
-  ctx.actions(`<a class="btn" href="#boutique">${icon('eye')}<span class="hide-m">${L('Voir la boutique', 'View store')}</span></a><a class="btn primary" href="#/shop/items">${icon('plus')}<span class="hide-m">${L('Nouvel article', 'New product')}</span></a>`);
+  ctx.actions(`<a class="btn" href="#boutique">${icon('eye')}<span class="hide-m">${L('Voir la boutique', 'View store')}</span></a><a class="btn primary" href="#/web/item/new">${icon('plus')}<span class="hide-m">${L('Nouvel article', 'New product')}</span></a>`);
   const rows = await api.get('/api/shop/web/items');
   const edit = canAny('stock', 'settings');
   const q = (ctx.query.q || '').toLowerCase(); const f = ctx.query.f || '';
-  const list = rows.filter((r) => (!q || r.name.toLowerCase().includes(q) || r.brand.toLowerCase().includes(q)) && (f !== 'on' || r.published) && (f !== 'off' || !r.published) && (f !== 'nophoto' || !r.n_photos));
+  const list = rows.filter((r) => (!q || r.name.toLowerCase().includes(q) || r.brand.toLowerCase().includes(q)) && (f !== 'on' || r.published) && (f !== 'off' || !r.published) && (f !== 'nophoto' || !r.n_photos) && (f !== 'pieces' || r.condition === 'pieces'));
   const nOn = rows.filter((r) => r.published).length;
   ctx.el.innerHTML = `<p class="muted" style="margin-top:0">${nOn} ${L('article(s) en ligne sur', 'online out of')} ${rows.length}. ${L('Le stock affiché aux clients est celui de la boutique, moins les commandes en cours.', 'Customers see shop stock minus open orders.')}</p>
     <div class="filters"><input type="search" class="in" id="q" placeholder="${L('Rechercher', 'Search')}" value="${esc(ctx.query.q || '')}">
-    <div class="tabs">${[['', 'Tous'], ['on', 'En ligne'], ['off', 'Hors ligne'], ['nophoto', 'Sans photo']].map(([k, l]) => `<a href="#/web/items${qs({ q: ctx.query.q, f: k })}" class="${f === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
+    <div class="tabs">${[['', L('Tous', 'All')], ['on', L('En ligne', 'Online')], ['off', L('Hors ligne', 'Offline')], ['nophoto', L('Sans photo', 'No photo')], ['pieces', L('Pour pièces', 'For parts')]].map(([k, l]) => `<a href="#/web/items${qs({ q: ctx.query.q, f: k })}" class="${f === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">${list.map((r) => `<div class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column">
       <a href="#/web/item/${r.id}" style="display:block;aspect-ratio:4/3;background:var(--surface2)">${r.photo ? `<img src="${esc(r.photo)}" alt="" style="width:100%;height:100%;object-fit:cover">` : `<span class="muted" style="display:grid;place-items:center;height:100%">${L('Ajouter des photos', 'Add photos')}</span>`}</a>
-      <div style="padding:10px 12px;display:grid;gap:4px;flex:1"><a href="#/web/item/${r.id}"><b>${esc(r.name)}</b></a><div class="muted sm">${esc(COND[r.condition] || '')}${r.origin ? ` · ${esc(r.origin)}` : ''}</div>
+      <div style="padding:10px 12px;display:grid;gap:4px;flex:1"><a href="#/web/item/${r.id}"><b>${esc(r.name)}</b></a><div class="muted sm"><b>${esc(condName(r.condition))}</b>${r.origin ? ` · ${esc(r.origin)}` : ''}</div>${(r.defects || []).length || r.defects_note ? `<div class="sm" style="color:#b25e00">${(r.defects || []).length + (r.defects_note ? 1 : 0)} ${L('défaut(s) signalé(s)', 'defect(s) listed')}</div>` : ''}
       <div class="row between"><b>${money(r.price)}</b><span class="sm ${r.available ? '' : 'muted'}">${L('Dispo', 'Avail.')} ${num(r.available)}${r.reserved ? ` · ${num(r.reserved)} ${L('réservé', 'reserved')}` : ''}</span></div>
       ${edit ? `<label class="check" style="margin-top:4px"><input type="checkbox" data-pub="${r.id}" ${r.published ? 'checked' : ''}> ${L('En ligne', 'Online')}</label>` : ''}</div></div>`).join('') || `<div class="card empty"><b>${L('Aucun article', 'No products')}</b></div>`}</div>`;
   let t; ctx.el.querySelector('#q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { location.hash = `#/web/items${qs({ q: e.target.value, f })}`; }, 400); });
@@ -138,29 +152,54 @@ function shrink(file, max = 1000) {
 }
 
 R('/web/item/:id', async (ctx) => {
-  const it = await api.get(`/api/shop/web/items/${ctx.params.id}`);
-  ctx.title(it.name);
+  const isNew = ctx.params.id === 'new';
+  const it = isNew ? { id: 0, name: '', photos: [], specs: [], defects: [], defects_note: '', condition: 'occasion', grade: 'tres_bon', published: true, featured: false, brand: '', origin: '', warranty_months: 3, new_price: 0, description: '', description_en: '', price: 0, stock: 0, reserved: 0, available: 0 }
+    : await api.get(`/api/shop/web/items/${ctx.params.id}`);
+  ctx.title(isNew ? L('Nouvel article', 'New product') : it.name);
   const edit = canAny('stock', 'settings');
   let photos = [...it.photos]; let specs = it.specs.length ? it.specs.map((s) => [...s]) : [['', '']];
-  ctx.actions(`<a class="btn" href="#/shop/item/${it.id}">${L('Fiche caisse et stock', 'Till & stock card')}</a>${it.published ? `<a class="btn" href="#boutique/a/${it.id}">${icon('eye')}<span class="hide-m">${L('Voir en ligne', 'View online')}</span></a>` : ''}`);
+  const defects = new Set(it.defects || []);
+  if (!isNew) ctx.actions(`<a class="btn" href="#/shop/item/${it.id}">${L('Fiche caisse et stock', 'Till & stock card')}</a>${it.published ? `<a class="btn" href="#boutique/a/${it.id}">${icon('eye')}<span class="hide-m">${L('Voir en ligne', 'View online')}</span></a>` : ''}`);
+  const cats = state.shop?.categories || [];
+  const condCards = Object.entries(CONDITIONS).map(([k, c]) => `<label class="card" style="padding:10px 12px;margin:0;cursor:pointer;display:flex;gap:8px;align-items:flex-start;${it.condition === k ? 'border-color:var(--blue);background:var(--blue-l)' : ''}" data-cc="${k}">
+    <input type="radio" name="condition" value="${k}" ${it.condition === k ? 'checked' : ''} ${edit ? '' : 'disabled'} style="margin-top:3px"><span><b>${esc(c[lg()])}</b><br><span class="muted sm">${esc(c[`hint_${lg()}`])}</span></span></label>`).join('');
+  const defectBoxes = Object.entries(DEFECT_GROUPS).map(([g, gl]) => `<div style="margin-top:8px"><div class="muted sm" style="font-weight:700;text-transform:uppercase;letter-spacing:.03em">${esc(gl[lg()])}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px;margin-top:4px">${Object.entries(DEFECTS).filter(([, d]) => d.g === g).map(([k, d]) => `<label class="check"><input type="checkbox" data-def="${k}" ${defects.has(k) ? 'checked' : ''} ${edit ? '' : 'disabled'}> ${esc(d[lg()])}</label>`).join('')}</div></div>`).join('');
   ctx.el.innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start">
     <div class="card"><h3 style="margin-top:0">${L('Photos', 'Photos')}</h3><div id="ph" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px"></div>
-      ${edit ? `<label class="btn" style="margin-top:10px">${icon('plus')}${L('Ajouter des photos', 'Add photos')}<input type="file" accept="image/*" multiple id="up" hidden></label><p class="muted sm">${L('La première photo est celle du catalogue. Photographiez l\'appareil réel : face, dos, défauts éventuels.', 'The first photo shows in the catalogue. Shoot the real device.')}</p>` : ''}
+      ${edit ? `<label class="btn" style="margin-top:10px">${icon('plus')}${L('Ajouter des photos', 'Add photos')}<input type="file" accept="image/*" multiple id="up" hidden></label><p class="muted sm">${L('La première photo est celle du catalogue. Photographiez l\'appareil réel : face, dos, et chaque défaut de près.', 'The first photo shows in the catalogue. Shoot the real device: front, back, and each defect up close.')}</p>` : ''}
       <h3>${L('Caractéristiques', 'Specs')}</h3><div id="sp"></div>${edit ? `<button class="btn sm" id="addsp" type="button">${icon('plus')}${L('Ligne', 'Row')}</button>` : ''}</div>
-    <div class="card"><form id="f" class="form f2">
-      ${field({ name: 'published', label: L('Visible sur la boutique en ligne', 'Visible on the online store'), type: 'checkbox', value: it.published })}${field({ name: 'featured', label: L('Coup de cœur (en tête de la boutique)', 'Featured'), type: 'checkbox', value: it.featured })}
-      ${field({ name: 'brand', label: L('Marque', 'Brand'), value: it.brand })}${field({ name: 'condition', label: L('État', 'Condition'), type: 'select', options: Object.entries(COND), value: it.condition })}
-      ${field({ name: 'origin', label: L('Provenance', 'Origin'), value: it.origin, placeholder: 'USA, Europe (Belgique)…' })}${field({ name: 'warranty_months', label: L('Garantie (mois)', 'Warranty (months)'), type: 'number', min: 0, value: it.warranty_months })}
+    <form id="f" class="card"><div class="form f2">
+      ${isNew ? `${field({ name: 'name', label: L('Nom de l\'article', 'Product name'), required: true, span: true, placeholder: 'iPhone 12 64 Go – Noir' })}
+        ${field({ name: 'category_id', label: L('Catégorie', 'Category'), type: 'select', options: [['', '—'], ...cats.map((c) => [c.id, c.name])] })}${field({ name: 'brand', label: L('Marque', 'Brand'), value: it.brand })}
+        ${field({ name: 'retail_price', label: L('Prix de vente (FCFA)', 'Selling price (FCFA)'), type: 'number', min: 0, required: true })}${field({ name: 'purchase_price', label: L('Prix d\'achat (FCFA)', 'Purchase price (FCFA)'), type: 'number', min: 0, hint: L('Pour calculer votre marge, jamais affiché.', 'For your margin, never shown.') })}
+        ${field({ name: 'qty', label: L('Quantité reçue', 'Quantity received'), type: 'number', min: 0, value: 1 })}${field({ name: 'barcode', label: L('IMEI, n° de série ou code-barres', 'IMEI, serial or barcode'), placeholder: L('Vide : un code est créé', 'Empty: a code is created') })}`
+    : `<div style="grid-column:1/-1" class="row muted sm">${L('Prix de vente', 'Price')} <b style="color:var(--ink)">${money(it.price)}</b> · ${L('stock boutique', 'shop stock')} ${num(it.stock)} · ${L('réservé en ligne', 'reserved online')} ${num(it.reserved)} · ${L('disponible', 'available')} <b>${num(it.available)}</b></div>${field({ name: 'brand', label: L('Marque', 'Brand'), value: it.brand })}`}
+      ${field({ name: 'origin', label: L('Provenance', 'Origin'), value: it.origin, placeholder: 'USA, Europe (Belgique)…' })}
+      <div style="grid-column:1/-1"><div class="fld" style="margin-bottom:6px">${L('État', 'Condition')} *</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px" id="conds">${condCards}</div></div>
+      <div id="gradew">${field({ name: 'grade', label: L('Aspect', 'Cosmetic grade'), type: 'select', options: Object.entries(GRADES).map(([k, g]) => [k, g[lg()]]), value: it.grade || 'tres_bon' })}</div>
+      ${field({ name: 'warranty_months', label: L('Garantie (mois)', 'Warranty (months)'), type: 'number', min: 0, value: it.warranty_months })}
+      <div style="grid-column:1/-1;border:1px solid var(--line);border-radius:12px;padding:10px 12px"><b>${L('Défauts : cochez tout ce qui ne va pas', 'Defects: tick everything that is wrong')}</b><div class="muted sm">${L('Le client voit cette liste en évidence sur la fiche, avant d\'acheter. Rien de coché = « aucun défaut ».', 'Customers see this list clearly on the listing before buying. Nothing ticked = "no defects".')}</div>
+        ${defectBoxes}
+        ${field({ name: 'defects_note', label: L('Autre défaut (texte libre)', 'Other defect (free text)'), value: it.defects_note, placeholder: L('Ex. : le son coupe parfois dans l\'écouteur gauche', 'E.g. sound sometimes cuts out in the left earpiece') })}</div>
       ${field({ name: 'new_price', label: L('Prix neuf (barré)', 'New price (crossed out)'), type: 'number', min: 0, value: it.new_price || '' })}
-      <label class="fld">${L('Prix de vente', 'Price')}<input value="${money(it.price)}" readonly><small>${L('Même prix qu\'en caisse : modifiez-le sur la fiche caisse.', 'Same price as the till.')}</small></label>
-      ${field({ name: 'description', label: L('L\'avis du technicien (état réel, défauts, ce qui est inclus)', 'Technician notes'), type: 'textarea', value: it.description, span: true })}
-      <div class="row muted sm" style="grid-column:1/-1">${L('Stock boutique', 'Shop stock')} ${num(it.stock)} · ${L('réservé en ligne', 'reserved online')} ${num(it.reserved)} · ${L('disponible', 'available')} <b>${num(it.available)}</b></div>
-      ${edit ? `<div style="grid-column:1/-1;text-align:right"><button class="btn primary">${L('Enregistrer', 'Save')}</button></div>` : ''}</form></div></div>`;
+      ${field({ name: 'published', label: L('Visible sur la boutique en ligne', 'Visible on the online store'), type: 'checkbox', value: it.published })}${field({ name: 'featured', label: L('Coup de cœur (en tête de la boutique)', 'Featured'), type: 'checkbox', value: it.featured })}
+      ${field({ name: 'description', label: L('L\'avis du technicien, en français', 'Technician notes, in French'), type: 'textarea', value: it.description, span: true })}
+      ${field({ name: 'description_en', label: L('L\'avis du technicien, en anglais (facultatif)', 'Technician notes, in English (optional)'), type: 'textarea', value: it.description_en, span: true, hint: L('Montré aux clients qui lisent la boutique en anglais.', 'Shown to customers who read the store in English.') })}
+      ${edit ? `<div style="grid-column:1/-1;text-align:right"><button class="btn primary">${isNew ? L('Créer l\'article', 'Create product') : L('Enregistrer', 'Save')}</button></div>` : ''}</div></form></div>`;
+  const syncCond = () => {
+    const v = ctx.el.querySelector('[name=condition]:checked')?.value;
+    ctx.el.querySelector('#gradew').hidden = !['occasion', 'reconditionne'].includes(v);
+    ctx.el.querySelectorAll('[data-cc]').forEach((c) => { const on = c.dataset.cc === v; c.style.borderColor = on ? 'var(--blue)' : ''; c.style.background = on ? 'var(--blue-l)' : ''; });
+  };
+  ctx.el.querySelector('#conds').addEventListener('change', syncCond); syncCond();
+  ctx.el.querySelectorAll('[data-def]').forEach((c) => (c.onchange = () => { if (c.checked) defects.add(c.dataset.def); else defects.delete(c.dataset.def); }));
   const drawPh = () => { ctx.el.querySelector('#ph').innerHTML = photos.map((p, i) => `<div style="position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--surface2)"><img src="${esc(p)}" alt="" style="width:100%;height:100%;object-fit:cover">
     ${edit ? `<div style="position:absolute;inset:auto 4px 4px 4px;display:flex;gap:4px;justify-content:flex-end">${i ? `<button type="button" class="btn sm" data-first="${i}" title="${L('Mettre en premier', 'Make first')}">★</button>` : ''}<button type="button" class="btn sm danger" data-del="${i}" aria-label="${L('Supprimer', 'Delete')}">${icon('x')}</button></div>` : ''}</div>`).join('') || `<div class="muted">${L('Aucune photo', 'No photo')}</div>`;
     ctx.el.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { photos.splice(Number(b.dataset.del), 1); drawPh(); }));
     ctx.el.querySelectorAll('[data-first]').forEach((b) => (b.onclick = () => { const [p] = photos.splice(Number(b.dataset.first), 1); photos.unshift(p); drawPh(); })); };
-  const drawSp = () => { ctx.el.querySelector('#sp').innerHTML = specs.map(([k, v], i) => `<div class="row" style="flex-wrap:nowrap;margin-bottom:6px"><input class="in" data-k="${i}" value="${esc(k)}" placeholder="${L('Batterie', 'Battery')}" style="flex:1" ${edit ? '' : 'readonly'}><input class="in" data-v="${i}" value="${esc(v)}" placeholder="89 %" style="flex:1.4" ${edit ? '' : 'readonly'}>${edit ? `<button type="button" class="btn sm ghost" data-rm="${i}" aria-label="${L('Supprimer', 'Delete')}">${icon('x')}</button>` : ''}</div>`).join('');
+  const drawSp = () => { ctx.el.querySelector('#sp').innerHTML = specs.map(([k, v], i) => `<div class="row" style="flex-wrap:nowrap;margin-bottom:6px"><input class="in" data-k="${i}" value="${esc(k)}" placeholder="${L('Batterie', 'Battery')}" style="flex:1" ${edit ? '' : 'readonly'} list="spk"><input class="in" data-v="${i}" value="${esc(v)}" placeholder="89 %" style="flex:1.4" ${edit ? '' : 'readonly'}>${edit ? `<button type="button" class="btn sm ghost" data-rm="${i}" aria-label="${L('Supprimer', 'Delete')}">${icon('x')}</button>` : ''}</div>`).join('')
+      + `<datalist id="spk">${['Stockage', 'Batterie', 'Écran', 'Réseau', 'Processeur', 'Mémoire', 'Système', 'Clavier', 'Inclus', 'Couleur', 'Taille', 'Résolution', 'Double SIM'].map((x) => `<option value="${x}">`).join('')}</datalist>`;
     ctx.el.querySelectorAll('[data-k]').forEach((x) => (x.oninput = () => { specs[x.dataset.k][0] = x.value; }));
     ctx.el.querySelectorAll('[data-v]').forEach((x) => (x.oninput = () => { specs[x.dataset.v][1] = x.value; }));
     ctx.el.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { specs.splice(Number(b.dataset.rm), 1); drawSp(); })); };
@@ -172,10 +211,23 @@ R('/web/item/:id', async (ctx) => {
   });
   ctx.el.querySelector('#f').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
+    const web = { published: f.published.checked, featured: f.featured.checked, brand: f.brand.value, condition: f.condition.value, grade: ['occasion', 'reconditionne'].includes(f.condition.value) ? f.grade.value : '',
+      defects: [...defects], defects_note: f.defects_note.value, origin: f.origin.value, warranty_months: f.warranty_months.value || 0, new_price: f.new_price.value || 0,
+      description: f.description.value, description_en: f.description_en.value, specs: specs.filter(([k]) => k.trim()), photos };
     try {
-      await api.put(`/api/shop/web/items/${it.id}`, { published: f.published.checked, featured: f.featured.checked, brand: f.brand.value, condition: f.condition.value, origin: f.origin.value,
-        warranty_months: f.warranty_months.value || 0, new_price: f.new_price.value || 0, description: f.description.value, specs: specs.filter(([k]) => k.trim()), photos });
-      toast(L('Fiche en ligne enregistrée', 'Saved'), 'ok'); ctx.rerender();
+      let id = it.id;
+      if (isNew) {
+        if (!f.name.value.trim() || !(Number(f.retail_price.value) > 0)) throw new Error(L('Indiquez le nom et le prix de vente.', 'Enter the name and the selling price.'));
+        const created = await api.post('/api/shop/items', { name: f.name.value.trim(), category_id: f.category_id.value || null, retail_price: Number(f.retail_price.value), purchase_price: Number(f.purchase_price.value) || 0,
+          barcode: f.barcode.value.trim() || undefined, generate_barcode: !f.barcode.value.trim(), unit: 'u', min_stock: 0 });
+        id = created.id;
+        const qty = Number(f.qty.value) || 0; const store = qty > 0 ? (await api.get('/api/shop/web/settings')).store_id : null;
+        if (qty > 0 && store) await api.post('/api/shop/stock/adjust', { store_id: store, product_id: id, kind: 'receipt', qty, unit_cost: Number(f.purchase_price.value) || 0, note: L('Saisie de l\'article', 'Product entry') });
+      }
+      await api.put(`/api/shop/web/items/${id}`, web);
+      resetCatalog?.();
+      toast(isNew ? L('Article créé et mis en vente', 'Product created and on sale') : L('Fiche en ligne enregistrée', 'Saved'), 'ok');
+      if (isNew) location.hash = `#/web/item/${id}`; else ctx.rerender();
     } catch (err) { showError(err); }
   });
 });
@@ -188,17 +240,19 @@ R('/web/settings', async (ctx) => {
   ctx.el.innerHTML = `<div class="card" style="max-width:820px"><form id="f" class="form f2">
     ${field({ name: 'enabled', label: L('Boutique en ligne ouverte', 'Online store open'), type: 'checkbox', value: s.enabled })}${field({ name: 'cod', label: L('Accepter le paiement à la livraison', 'Accept payment on delivery'), type: 'checkbox', value: s.cod })}
     ${field({ name: 'tagline', label: L('Accroche (en haut de la boutique)', 'Headline'), value: s.tagline, span: true })}
+    ${field({ name: 'tagline_en', label: L('Accroche en anglais', 'Headline in English'), value: s.tagline_en, span: true })}
     ${field({ name: 'about', label: L('Présentation (pied de page)', 'About'), type: 'textarea', value: s.about, span: true })}
+    ${field({ name: 'about_en', label: L('Présentation en anglais', 'About in English'), type: 'textarea', value: s.about_en, span: true })}
     ${field({ name: 'store_id', label: L('Stock utilisé pour la vente en ligne', 'Stock location for online sales'), type: 'select', options: stores.map((x) => [x.id, x.name]), value: s.store_id })}
     ${field({ name: 'whatsapp', label: 'WhatsApp', value: s.whatsapp, placeholder: '237 6XX XX XX XX' })}
     ${field({ name: 'pickup_address', label: L('Adresse de retrait', 'Pickup address'), value: s.pickup_address, span: true })}
-    ${field({ name: 'hours', label: L('Horaires', 'Opening hours'), value: s.hours })}${field({ name: 'city', label: L('Ville', 'City'), value: s.city })}
+    ${field({ name: 'hours', label: L('Horaires', 'Opening hours'), value: s.hours })}${field({ name: 'hours_en', label: L('Horaires en anglais', 'Opening hours in English'), value: s.hours_en })}${field({ name: 'city', label: L('Ville', 'City'), value: s.city })}
     ${field({ name: 'delivery_fee_city', label: L('Livraison en ville (FCFA)', 'City delivery (FCFA)'), type: 'number', min: 0, value: s.delivery_fee_city })}
     ${field({ name: 'delivery_fee_other', label: L('Autre ville (FCFA)', 'Other city (FCFA)'), type: 'number', min: 0, value: s.delivery_fee_other })}
     <div style="grid-column:1/-1" class="row between"><a href="#boutique">${L('Ouvrir la boutique en ligne', 'Open the online store')}</a><button class="btn primary">${L('Enregistrer', 'Save')}</button></div></form></div>`;
   ctx.el.querySelector('#f').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
-    try { await api.put('/api/shop/web/settings', { enabled: f.enabled.checked, cod: f.cod.checked, tagline: f.tagline.value, about: f.about.value, store_id: f.store_id.value, whatsapp: f.whatsapp.value, pickup_address: f.pickup_address.value, hours: f.hours.value, city: f.city.value, delivery_fee_city: f.delivery_fee_city.value, delivery_fee_other: f.delivery_fee_other.value }); toast(L('Réglages enregistrés', 'Settings saved'), 'ok'); }
+    try { await api.put('/api/shop/web/settings', { enabled: f.enabled.checked, cod: f.cod.checked, tagline: f.tagline.value, about: f.about.value, tagline_en: f.tagline_en.value, about_en: f.about_en.value, hours_en: f.hours_en.value, store_id: f.store_id.value, whatsapp: f.whatsapp.value, pickup_address: f.pickup_address.value, hours: f.hours.value, city: f.city.value, delivery_fee_city: f.delivery_fee_city.value, delivery_fee_other: f.delivery_fee_other.value }); toast(L('Réglages enregistrés', 'Settings saved'), 'ok'); }
     catch (err) { showError(err); }
   });
 });

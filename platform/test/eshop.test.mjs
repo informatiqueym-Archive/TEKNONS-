@@ -15,11 +15,14 @@ test('online store: order reserves stock, Mobile Money, delivery becomes a till 
     // not published yet: invisible to customers
     const pub = async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, data: await r.json() }; };
     assert.equal(ok(await pub('GET', '/api/store/info')).items.length, 0);
-    ok(await api.put(`/api/shop/web/items/${item.id}`, { published: true, condition: 'tres_bon', origin: 'USA', warranty_months: 3, specs: [['Batterie', '88 %']] }));
+    ok(await api.put(`/api/shop/web/items/${item.id}`, { published: true, condition: 'occasion', grade: 'bon', defects: ['battery_weak', 'no_box'], origin: 'USA', warranty_months: 3, specs: [['Batterie', '88 %']] }));
     const info = ok(await pub('GET', '/api/store/info'));
     assert.equal(info.items[0].available, 1);
-    const order = ok(await pub('POST', '/api/store/orders', { name: 'Client Test', phone: '677112233', delivery: 'city', address: 'Akwa', payment_method: 'mtn_momo', lines: [{ product_id: item.id, qty: 1 }] }), 201);
+    assert.deepEqual(info.items[0].defects, ['battery_weak', 'no_box']); assert.equal(info.items[0].grade, 'bon');
+    const order = ok(await pub('POST', '/api/store/orders', { name: 'Client Test', phone: '677112233', delivery: 'city', address: 'Akwa', payment_method: 'mtn_momo', area: 'Bonamoussadi', landmark: 'Carrefour Kotto', lat: 4.09, lng: 9.74, wanted_date: new Date(Date.now() + 864e5).toISOString().slice(0, 10), wanted_time: '15:30', lines: [{ product_id: item.id, qty: 1 }] }), 201);
     assert.equal(order.total, 200000 + 1500);
+    assert.equal(order.area, 'Bonamoussadi'); assert.equal(order.wanted_time, '15:30'); assert.equal(order.lat, 4.09);
+    assert.equal((await pub('POST', '/api/store/orders', { name: 'X', phone: '677000111', delivery: 'city', payment_method: 'cod', lines: [{ product_id: item.id, qty: 1 }] })).status, 400); // no place
     // the only unit is reserved: a second order is refused, and the till sees no stock
     assert.equal((await pub('POST', '/api/store/orders', { name: 'Autre', phone: '699112233', delivery: 'pickup', payment_method: 'cod', lines: [{ product_id: item.id, qty: 1 }] })).status, 409);
     const cat = ok(await api.get(`/api/shop/catalog?store_id=${store}`));
@@ -37,6 +40,8 @@ test('online store: order reserves stock, Mobile Money, delivery becomes a till 
     const sale = ok(await api.get(`/api/shop/sales/${done.sale_id}`));
     assert.equal(sale.total, 200000);
     assert.equal(sale.payments[0].method, 'mtn_momo');
+    const rc = await api.get(`/print/shop/receipt/${done.sale_id}`);
+    assert.match(rc.data, /Occasion · Bon état · Défauts : batterie faible, sans boîte d(&#39;|')origine/); assert.match(rc.data, /Garantie 3 mois/);
     assert.equal(ok(await pub('GET', '/api/store/info')).items[0].available, 0);
   } finally { await close(); }
 });

@@ -14,9 +14,8 @@ import { normalizePhone, PROVIDERS } from '../../core/payments/mobile-money.js';
 import { nextNumber } from '../accounting/ledger.js';
 import * as S from './sales.js';
 
-export const CONDITIONS = {
-  neuf: 'Neuf (scellé)', comme_neuf: 'Comme neuf', tres_bon: 'Très bon état', bon: 'Bon état', correct: 'État correct',
-};
+import { CONDITIONS as COND_TERMS, GRADES, DEFECTS, conditionLine } from '../../public/js/eshop-terms.js';
+export const CONDITIONS = Object.fromEntries(Object.entries(COND_TERMS).map(([k, v]) => [k, v.fr]));
 export const ORDER_STATUS = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 const OPEN = "('new','confirmed','shipped')";
 const WEB_USER_EMAIL = (cid) => `boutique-en-ligne+${cid}@teknons.local`;
@@ -92,6 +91,26 @@ export function migrateEshop(db) {
   `);
 }
 
+export function migrateEshop2(db) {
+  db.migrate('shop-web-002', `
+    ALTER TABLE shop_web_items ADD COLUMN grade TEXT NOT NULL DEFAULT '';
+    ALTER TABLE shop_web_items ADD COLUMN defects TEXT NOT NULL DEFAULT '[]';      -- keys of DEFECTS
+    ALTER TABLE shop_web_items ADD COLUMN defects_note TEXT NOT NULL DEFAULT '';   -- anything else that does not work
+    ALTER TABLE shop_web_items ADD COLUMN description_en TEXT NOT NULL DEFAULT '';
+    UPDATE shop_web_items SET grade = condition, condition = 'occasion' WHERE condition IN ('comme_neuf','tres_bon','bon','correct');
+    ALTER TABLE shop_web_orders ADD COLUMN area TEXT NOT NULL DEFAULT '';          -- neighbourhood
+    ALTER TABLE shop_web_orders ADD COLUMN landmark TEXT NOT NULL DEFAULT '';
+    ALTER TABLE shop_web_orders ADD COLUMN lat REAL;
+    ALTER TABLE shop_web_orders ADD COLUMN lng REAL;
+    ALTER TABLE shop_web_orders ADD COLUMN wanted_date TEXT NOT NULL DEFAULT '';   -- day the customer wants it
+    ALTER TABLE shop_web_orders ADD COLUMN wanted_time TEXT NOT NULL DEFAULT '';   -- HH:MM
+    ALTER TABLE shop_web_orders ADD COLUMN lang TEXT NOT NULL DEFAULT 'fr';
+    ALTER TABLE shop_web_settings ADD COLUMN tagline_en TEXT NOT NULL DEFAULT '';
+    ALTER TABLE shop_web_settings ADD COLUMN about_en TEXT NOT NULL DEFAULT '';
+    ALTER TABLE shop_web_settings ADD COLUMN hours_en TEXT NOT NULL DEFAULT '';
+  `);
+}
+
 const parse = (s, def) => { try { return JSON.parse(s); } catch { return def; } };
 
 export function webSettings(db, cid) {
@@ -116,20 +135,20 @@ export function reservedMap(db, cid) {
 function itemRows(db, cid, storeId, { publishedOnly, id } = {}) {
   const res = reservedMap(db, cid);
   const rows = db.all(`SELECT p.id, p.name, p.description pdesc, i.retail_price price, i.category_id, c.name category, i.barcode,
-      COALESCE(w.published, 0) published, COALESCE(w.featured, 0) featured, COALESCE(w.brand, '') brand, COALESCE(w.condition, 'tres_bon') condition,
+      COALESCE(w.published, 0) published, COALESCE(w.featured, 0) featured, COALESCE(w.brand, '') brand, COALESCE(w.condition, 'occasion') condition, COALESCE(w.grade, '') grade, COALESCE(w.defects, '[]') defects, COALESCE(w.defects_note, '') defects_note, COALESCE(w.description_en, '') description_en,
       COALESCE(w.origin, '') origin, COALESCE(w.warranty_months, 0) warranty_months, COALESCE(w.new_price, 0) new_price,
       COALESCE(w.description, '') description, COALESCE(w.specs, '[]') specs, COALESCE(w.photos, '[]') photos,
       COALESCE((SELECT qty FROM shop_stock WHERE store_id = ? AND product_id = p.id), 0) stock
     FROM shop_items i JOIN products p ON p.id = i.product_id LEFT JOIN shop_web_items w ON w.product_id = p.id LEFT JOIN shop_categories c ON c.id = i.category_id
     WHERE i.company_id = ? AND p.active = 1 ${publishedOnly ? 'AND w.published = 1' : ''} ${id ? 'AND p.id = ?' : ''} ORDER BY COALESCE(w.featured, 0) DESC, p.name`,
   ...[storeId || 0, cid, ...(id ? [id] : [])]);
-  return rows.map((r) => ({ ...r, specs: parse(r.specs, []), photos: parse(r.photos, []), reserved: res[r.id] || 0, available: Math.max(0, Math.floor(r.stock - (res[r.id] || 0))), condition_label: CONDITIONS[r.condition] || r.condition }));
+  return rows.map((r) => ({ ...r, specs: parse(r.specs, []), photos: parse(r.photos, []), defects: parse(r.defects, []), reserved: res[r.id] || 0, available: Math.max(0, Math.floor(r.stock - (res[r.id] || 0))), condition_label: CONDITIONS[r.condition] || r.condition }));
 }
 
 function publicItem(r, full) {
-  const o = { id: r.id, name: r.name, price: r.price, new_price: r.new_price, category_id: r.category_id, category: r.category, brand: r.brand, condition: r.condition, condition_label: r.condition_label,
+  const o = { id: r.id, name: r.name, price: r.price, new_price: r.new_price, category_id: r.category_id, category: r.category, brand: r.brand, condition: r.condition, condition_label: r.condition_label, grade: r.grade, defects: r.defects, defects_note: r.defects_note,
     origin: r.origin, warranty_months: r.warranty_months, available: r.available, featured: r.featured, photo: r.photos[0] || '' };
-  if (full) Object.assign(o, { photos: r.photos, specs: r.specs, description: r.description || r.pdesc });
+  if (full) Object.assign(o, { photos: r.photos, specs: r.specs, description: r.description || r.pdesc, description_en: r.description_en });
   return o;
 }
 
@@ -142,10 +161,10 @@ function orderOf(db, cid, id) {
   return o;
 }
 const publicOrder = (o, company, st) => ({
-  number: o.number, token: o.token, name: o.name, phone: o.phone, delivery: o.delivery, city: o.city, address: o.address, delivery_fee: o.delivery_fee, subtotal: o.subtotal, total: o.total,
+  number: o.number, token: o.token, name: o.name, phone: o.phone, delivery: o.delivery, city: o.city, address: o.address, area: o.area, landmark: o.landmark, lat: o.lat, lng: o.lng, wanted_date: o.wanted_date, wanted_time: o.wanted_time, delivery_fee: o.delivery_fee, subtotal: o.subtotal, total: o.total,
   payment_method: o.payment_method, payment_status: o.payment_status, momo_tx: o.momo_tx, status: o.status, created_at: o.created_at, updated_at: o.updated_at,
   lines: o.lines.map((l) => ({ description: l.description, qty: l.qty, unit_price: l.unit_price, total: l.total, photo: l.photo, product_id: l.product_id })),
-  shop: { name: company.name, phone: company.phone, whatsapp: st.whatsapp, pickup_address: st.pickup_address, hours: st.hours },
+  shop: { name: company.name, phone: company.phone, whatsapp: st.whatsapp, pickup_address: st.pickup_address, hours: st.hours, hours_en: st.hours_en },
 });
 
 /** The hidden till user and register that online sales are recorded under. */
@@ -194,9 +213,9 @@ export function eshopRoutes(r, { db, bus, momo }) {
     const cats = {}; const brands = {};
     for (const i of items) { if (i.category_id) cats[i.category_id] = { id: i.category_id, name: i.category, n: (cats[i.category_id]?.n || 0) + 1 }; if (i.brand) brands[i.brand] = (brands[i.brand] || 0) + 1; }
     return {
-      shop: { id: c, name: co.name, logo: co.logo || '', phone: co.phone, city: st.city, address: co.address, tagline: st.tagline, about: st.about, whatsapp: st.whatsapp, pickup_address: st.pickup_address, hours: st.hours,
+      shop: { id: c, name: co.name, logo: co.logo || '', phone: co.phone, city: st.city, address: co.address, tagline: st.tagline, about: st.about, tagline_en: st.tagline_en, about_en: st.about_en, hours_en: st.hours_en, whatsapp: st.whatsapp, pickup_address: st.pickup_address, hours: st.hours,
         delivery_fee_city: st.delivery_fee_city, delivery_fee_other: st.delivery_fee_other, cod: !!st.cod, momo: { mtn_momo: momo.configured('mtn_momo'), orange_money: momo.configured('orange_money'), demo: momo.mode === 'simulation' } },
-      categories: Object.values(cats), brands: Object.entries(brands).map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n), conditions: CONDITIONS,
+      categories: Object.values(cats), brands: Object.entries(brands).map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n), conditions: CONDITIONS, condition_counts: items.reduce((m, i) => ((m[i.condition] = (m[i.condition] || 0) + 1), m), {}),
       items: items.map((i) => publicItem(i)),
     };
   });
@@ -208,10 +227,20 @@ export function eshopRoutes(r, { db, bus, momo }) {
   });
   r.post('/api/store/orders', (ctx) => {
     const { c, st } = shopId(ctx); const b = ctx.body; const co = company(c);
-    const name = str(b.name, 120); if (!name) throw bad('name', 'Indiquez votre nom');
+    const name = str(b.name, 120); if (!name) throw bad('name', b.lang === 'en' ? 'Enter your name' : 'Indiquez votre nom');
     let phone; try { phone = normalizePhone(b.phone); } catch { throw bad('phone', 'Numéro de téléphone invalide'); }
+    const en = b.lang === 'en'; const M = (fr, e) => (en ? e : fr);
     const delivery = oneOf(b.delivery, ['pickup', 'city', 'other'], 'delivery');
-    if (delivery !== 'pickup' && !str(b.address, 300)) throw bad('address', 'Indiquez l\'adresse de livraison');
+    const area = str(b.area, 80); const landmark = str(b.landmark, 300);
+    if (delivery !== 'pickup' && !area && !str(b.address, 300) && !landmark) throw bad('area', M('Indiquez votre quartier ou un repère pour la livraison', 'Tell us your area or a landmark for delivery'));
+    const lat = Number(b.lat); const lng = Number(b.lng); const hasPos = Number.isFinite(lat) && Number.isFinite(lng) && b.lat !== '' && b.lat != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    const wantedDate = /^\d{4}-\d{2}-\d{2}$/.test(b.wanted_date || '') ? b.wanted_date : '';
+    const wantedTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(b.wanted_time || '') ? b.wanted_time : '';
+    if (wantedDate) {
+      const today = new Date(Date.now() + 3600e3).toISOString().slice(0, 10); // Douala time
+      const max = new Date(Date.now() + 31 * 864e5).toISOString().slice(0, 10);
+      if (wantedDate < today || wantedDate > max) throw bad('wanted_date', M('Choisissez une date entre aujourd\'hui et dans 30 jours', 'Pick a date between today and 30 days from now'));
+    }
     const payment = oneOf(b.payment_method, ['mtn_momo', 'orange_money', 'cod'], 'payment_method');
     if (payment === 'cod' && !st.cod) throw bad('payment_method', 'Le paiement à la livraison n\'est pas proposé');
     const raw = (Array.isArray(b.lines) ? b.lines : []).slice(0, 50);
@@ -221,7 +250,7 @@ export function eshopRoutes(r, { db, bus, momo }) {
       const it = items[Number(l.product_id)];
       if (!it) throw bad('lines', 'Un article du panier n\'est plus en vente');
       const qty = int(l.qty, 'qty', { min: 1, def: 1 });
-      if (qty > it.available) throw conflict('stock', it.available ? `Il ne reste que ${it.available} « ${it.name} »` : `« ${it.name} » vient d'être vendu`);
+      if (qty > it.available) throw conflict('stock', en ? (it.available ? `Only ${it.available} "${it.name}" left` : `"${it.name}" has just been sold`) : (it.available ? `Il ne reste que ${it.available} « ${it.name} »` : `« ${it.name} » vient d'être vendu`));
       return { product_id: it.id, description: it.name, qty, unit_price: it.price, total: qty * it.price };
     });
     const subtotal = lines.reduce((t, l) => t + l.total, 0);
@@ -229,12 +258,14 @@ export function eshopRoutes(r, { db, bus, momo }) {
     const id = db.tx(() => {
       const customer = customerFor(db, c, name, phone, str(b.email, 120), str(b.address, 300), str(b.city, 60));
       const number = nextNumber(db, c, `WEB-${now().slice(0, 4)}`, 4);
-      const res = db.run(`INSERT INTO shop_web_orders (company_id, number, token, customer_id, name, phone, email, delivery, city, address, delivery_fee, subtotal, total, payment_method, note, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c, number, crypto.randomBytes(12).toString('base64url'), customer, name, phone, str(b.email, 120), delivery,
-      delivery === 'pickup' ? st.city : str(b.city, 60) || st.city, str(b.address, 300), fee, subtotal, subtotal + fee, payment, str(b.note, 500), now(), now());
+      const res = db.run(`INSERT INTO shop_web_orders (company_id, number, token, customer_id, name, phone, email, delivery, city, address, delivery_fee, subtotal, total, payment_method, note, created_at, updated_at,
+          area, landmark, lat, lng, wanted_date, wanted_time, lang)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c, number, crypto.randomBytes(12).toString('base64url'), customer, name, phone, str(b.email, 120), delivery,
+      delivery === 'pickup' ? st.city : str(b.city, 60) || st.city, str(b.address, 300) || [area, landmark].filter(Boolean).join(', '), fee, subtotal, subtotal + fee, payment, str(b.note, 500), now(), now(),
+      area, landmark, hasPos ? lat : null, hasPos ? lng : null, wantedDate, wantedTime, en ? 'en' : 'fr');
       const oid = Number(res.lastInsertRowid);
       for (const l of lines) db.run('INSERT INTO shop_web_order_lines (order_id, product_id, description, qty, unit_price, total) VALUES (?,?,?,?,?,?)', oid, l.product_id, l.description, l.qty, l.unit_price, l.total);
-      raiseAlert(db, bus, c, { kind: 'web_order', level: 'success', title: `Nouvelle commande en ligne ${number}`, body: `${name} · ${fcfa(subtotal + fee)} · ${lines.map((l) => l.description).join(', ')}`, entity: 'web_order', entity_id: oid });
+      raiseAlert(db, bus, c, { kind: 'web_order', level: 'success', title: `Nouvelle commande en ligne ${number}`, body: `${name} · ${fcfa(subtotal + fee)} · ${lines.map((l) => l.description).join(', ')}${wantedDate ? ` · ${delivery === 'pickup' ? 'retrait' : 'livraison'} le ${wantedDate.split('-').reverse().join('/')}${wantedTime ? ' à ' + wantedTime.replace(':', ' h ') : ''}` : ''}`, entity: 'web_order', entity_id: oid });
       return oid;
     });
     changed(c, id);
@@ -283,6 +314,7 @@ export function eshopRoutes(r, { db, bus, momo }) {
       b.enabled === undefined ? cur.enabled : (b.enabled ? 1 : 0), store || null, str(b.tagline ?? cur.tagline, 160), str(b.about ?? cur.about, 2000), str(b.whatsapp ?? cur.whatsapp, 30),
       str(b.pickup_address ?? cur.pickup_address, 300), str(b.city ?? cur.city, 60) || 'Douala', int(b.delivery_fee_city, 'delivery_fee_city', { min: 0, def: cur.delivery_fee_city }),
       int(b.delivery_fee_other, 'delivery_fee_other', { min: 0, def: cur.delivery_fee_other }), b.cod === undefined ? cur.cod : (b.cod ? 1 : 0), str(b.hours ?? cur.hours, 200), c);
+    db.run('UPDATE shop_web_settings SET tagline_en = ?, about_en = ?, hours_en = ? WHERE company_id = ?', str(b.tagline_en ?? cur.tagline_en, 160), str(b.about_en ?? cur.about_en, 2000), str(b.hours_en ?? cur.hours_en, 200), c);
     return webSettings(db, c);
   });
   r.get('/api/shop/web/items', requirePerm('read'), (ctx) => {
@@ -297,11 +329,15 @@ export function eshopRoutes(r, { db, bus, momo }) {
   r.put('/api/shop/web/items/:id', requirePerm('stock', 'settings'), (ctx) => {
     const c = cid(ctx); const id = Number(ctx.params.id); const b = ctx.body;
     if (!db.get('SELECT product_id FROM shop_items WHERE product_id = ? AND company_id = ?', id, c)) throw notFound('Article introuvable');
-    db.run('INSERT OR IGNORE INTO shop_web_items (product_id, company_id) VALUES (?, ?)', id, c);
+    db.run("INSERT OR IGNORE INTO shop_web_items (product_id, company_id, condition) VALUES (?, ?, 'occasion')", id, c);
     const cur = db.get('SELECT * FROM shop_web_items WHERE product_id = ?', id);
     const photos = Array.isArray(b.photos) ? b.photos.filter((p) => typeof p === 'string' && /^(data:image\/(jpeg|png|webp|svg\+xml);base64,|https?:\/\/|\/)/.test(p)).slice(0, 8) : parse(cur.photos, []);
     if (photos.reduce((t, p) => t + p.length, 0) > 4_000_000) throw bad('photos', 'Photos trop lourdes : 8 photos de 500 Ko au maximum');
     const specs = Array.isArray(b.specs) ? b.specs.filter((s) => Array.isArray(s) && s[0]).slice(0, 30).map(([k, v]) => [str(k, 60), str(v, 200)]) : parse(cur.specs, []);
+    const defects = Array.isArray(b.defects) ? [...new Set(b.defects.filter((k) => DEFECTS[k]))] : parse(cur.defects, []);
+    const grade = b.grade === undefined ? cur.grade : (b.grade && GRADES[b.grade] ? b.grade : '');
+    db.run(`UPDATE shop_web_items SET grade = ?, defects = ?, defects_note = ?, description_en = ? WHERE product_id = ?`, grade, JSON.stringify(defects),
+      str(b.defects_note ?? cur.defects_note, 500), str(b.description_en ?? cur.description_en, 4000), id);
     db.run(`UPDATE shop_web_items SET published = ?, featured = ?, brand = ?, condition = ?, origin = ?, warranty_months = ?, new_price = ?, description = ?, specs = ?, photos = ? WHERE product_id = ?`,
       b.published === undefined ? cur.published : (b.published ? 1 : 0), b.featured === undefined ? cur.featured : (b.featured ? 1 : 0), str(b.brand ?? cur.brand, 60),
       b.condition ? oneOf(b.condition, Object.keys(CONDITIONS), 'condition') : cur.condition, str(b.origin ?? cur.origin, 60), int(b.warranty_months, 'warranty_months', { min: 0, def: cur.warranty_months }),
@@ -351,4 +387,16 @@ export function eshopRoutes(r, { db, bus, momo }) {
     changed(c, o.id);
     return orderOf(db, c, o.id);
   });
+}
+
+/** Condition, defects and warranty of each sold article, for receipts and labels. */
+export function webInfoFor(db, productIds) {
+  const ids = [...new Set(productIds.filter(Boolean).map(Number))];
+  if (!ids.length) return {};
+  const out = {};
+  for (const r of db.all(`SELECT product_id, condition, grade, defects, defects_note, warranty_months FROM shop_web_items WHERE product_id IN (${ids.map(() => '?').join(',')})`, ...ids)) {
+    const it = { ...r, defects: parse(r.defects, []) };
+    out[r.product_id] = { condition: it.condition, line: conditionLine(it), warranty_months: it.warranty_months };
+  }
+  return out;
 }

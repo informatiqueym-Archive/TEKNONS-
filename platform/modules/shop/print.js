@@ -16,7 +16,9 @@ const page = (title, css, body, autoPrint) => `<!doctype html><html lang="fr"><h
 
 export function renderReceipt(company, s, { autoPrint = false, settings = {} } = {}) {
   const kindTitle = s.kind === 'return' ? 'RETOUR / AVOIR' : s.kind === 'topup' ? 'RECHARGE COMPTE PRÉPAYÉ' : 'TICKET DE CAISSE';
+  const web = s.web || {};
   const lines = s.lines.map((l) => `<tr><td colspan="2">${esc(l.description)}</td></tr>
+    ${web[l.product_id]?.line ? `<tr class="sub cond"><td colspan="2">${esc(web[l.product_id].line)}</td></tr>` : ''}${web[l.product_id]?.warranty_months && s.kind === 'sale' ? `<tr class="sub cond"><td colspan="2">Garantie ${web[l.product_id].warranty_months} mois</td></tr>` : ''}
     <tr class="sub"><td>${q(l.qty)} × ${n(l.unit_price)}${l.vat_rate ? '' : ' (exo.)'}</td><td class="r">${n(l.qty * l.unit_price)}</td></tr>
     ${l.promo_amount ? `<tr class="sub promo"><td>Promo</td><td class="r">-${n(l.promo_amount)}</td></tr>` : ''}${l.discount && s.kind === 'sale' ? `<tr class="sub promo"><td>Remise</td><td class="r">-${n(l.discount)}</td></tr>` : ''}`).join('');
   const vat = {};
@@ -56,7 +58,7 @@ export function renderReceipt(company, s, { autoPrint = false, settings = {} } =
   const css = `.rc{width:80mm;margin:12px auto;background:#fff;padding:5mm 4mm;font:12px/1.35 "Courier New",ui-monospace,monospace;color:#000}
   .logo{display:block;max-width:40mm;max-height:18mm;margin:0 auto 4px}.c{text-align:center}.b{font-weight:700}.big{font-size:15px}.small{font-size:10px}
   .hr{border-top:1px dashed #000;margin:6px 0}.row{display:flex;justify-content:space-between;gap:6px}table{width:100%;border-collapse:collapse}td{padding:1px 0;vertical-align:top}
-  .r{text-align:right;white-space:nowrap}.sub td{padding-left:8px}.promo td{font-style:italic}.tot td{font-size:15px;font-weight:700;padding:4px 0}.vat td{font-size:11px}.void{font-size:14px;margin:6px 0}
+  .r{text-align:right;white-space:nowrap}.sub td{padding-left:8px}.promo td{font-style:italic}.cond td{font-size:11px}.tot td{font-size:15px;font-weight:700;padding:4px 0}.vat td{font-size:11px}.void{font-size:14px;margin:6px 0}
   .bc{text-align:center}.bc svg{max-width:100%;height:auto}@media print{.rc{margin:0;width:auto;padding:0 2mm}@page{size:80mm auto;margin:2mm}}`;
   return page(s.number, css, body, autoPrint);
 }
@@ -67,13 +69,14 @@ export function renderLabels(company, items, { autoPrint = false } = {}) {
     <div class="nm">${esc(it.name)}</div>
     <div class="pr">${n(it.promo_price ?? it.retail_price)}<small> FCFA${it.by_weight ? '/kg' : ''}</small></div>
     ${it.promo_price != null ? `<div class="old">au lieu de ${n(it.retail_price)}</div>` : ''}
+    ${it.condition_line ? `<div class="cd">${esc(it.condition_line)}${it.warranty_months ? ` · Garantie ${it.warranty_months} mois` : ''}</div>` : ''}
     ${it.wholesale_price ? `<div class="ws">Prix de gros : ${n(it.wholesale_price)}${it.wholesale_min_qty ? ` dès ${q(it.wholesale_min_qty)}` : ''}</div>` : ''}
     <div class="bc">${it.barcode ? barcodeSvg(it.barcode, { height: 30, module: 1.15 }) : ''}</div>
     <div class="co">${esc(company.name)}</div></div>`).join('');
   const css = `.sheet{width:210mm;margin:12px auto;background:#fff;padding:8mm 6mm;display:grid;grid-template-columns:repeat(3,1fr);gap:0}
   .lb{border:1px dashed #9BB0C8;height:34.6mm;padding:2.2mm 3mm;display:flex;flex-direction:column;overflow:hidden;position:relative}
   .nm{font-weight:700;font-size:11.5px;line-height:1.2;max-height:2.4em;overflow:hidden}.pr{font-size:21px;font-weight:800;color:#0A2540;line-height:1.1;margin-top:1mm}.pr small{font-size:10px;font-weight:600}
-  .old{font-size:10px;text-decoration:line-through;color:#6B7A90}.ws{font-size:9.5px;color:#0B5F8C}.lb>*{flex:none}.lb>.bc{margin-top:auto;flex:1 1 0;min-height:7mm;display:flex;align-items:flex-end}.bc svg{height:100%;max-height:13mm;width:auto;max-width:100%}.co{position:absolute;right:3mm;top:2mm;font-size:7px;color:#8796AB;display:none}
+  .old{font-size:10px;text-decoration:line-through;color:#6B7A90}.ws{font-size:9.5px;color:#0B5F8C}.cd{font-size:9px;line-height:1.2;color:#7a3d00;max-height:2.4em;overflow:hidden}.lb>*{flex:none}.lb>.bc{margin-top:auto;flex:1 1 0;min-height:7mm;display:flex;align-items:flex-end}.bc svg{height:100%;max-height:13mm;width:auto;max-width:100%}.co{position:absolute;right:3mm;top:2mm;font-size:7px;color:#8796AB;display:none}
   @media print{.sheet{margin:0;padding:6mm 4mm}@page{size:A4;margin:0}}`;
   return page('Étiquettes', css, `<div class="sheet">${cells}</div>`, autoPrint);
 }

@@ -17,14 +17,14 @@ import * as P from './purchasing.js';
 import * as R from './reports.js';
 import { stockList, expiringLots, assertStore } from './stock.js';
 import { renderReceipt, renderLabels, renderZReport, renderPO } from './print.js';
-import { migrateEshop, eshopRoutes, reservedMap } from './eshop.js';
+import { migrateEshop, migrateEshop2, eshopRoutes, reservedMap, webInfoFor } from './eshop.js';
 
 export default {
   id: 'shop',
   requires: ['accounting'],
   name: { fr: 'Teknons POS', en: 'Teknons POS' },
   brand: { name: 'Teknons POS', short: 'POS', description: 'Caisse, stock et fidélité pour boutiques et supermarchés. FCFA, MTN MoMo, Orange Money.', navy: '#0A2540', accent: '#0B8AC9' },
-  migrate: (db) => { migrateShop(db); migrateEshop(db); },
+  migrate: (db) => { migrateShop(db); migrateEshop(db); migrateEshop2(db); },
   onCompanyCreated: seedCompanyShop,
 
   routes(r, { db, bus, momo }) {
@@ -469,13 +469,15 @@ export default {
     r.get('/print/shop/receipt/:id', requirePerm('pos', 'read'), (ctx) => {
       const s = S.getSale(db, cid(ctx), ctx.params.id);
       if (!s) throw notFound('Ticket introuvable');
+      s.web = webInfoFor(db, s.lines.map((l) => l.product_id));
       ctx.send(renderReceipt(company(ctx), s, { autoPrint: ctx.query.print === '1', settings: S.settingsOf(db, cid(ctx)) }));
     });
     r.get('/r/:token', (ctx) => { // public receipt sent by WhatsApp: no sign-in, unguessable token
       const row = db.get('SELECT id, company_id FROM shop_sales WHERE token = ?', ctx.params.token);
       if (!row) return ctx.send('<p style="font-family:system-ui;padding:24px">Ticket introuvable.</p>', 'text/html; charset=utf-8', 404);
       const co = db.get('SELECT * FROM companies WHERE id = ?', row.company_id);
-      ctx.send(renderReceipt(co, S.getSale(db, row.company_id, row.id), { settings: S.settingsOf(db, row.company_id) }));
+      const sale = S.getSale(db, row.company_id, row.id); sale.web = webInfoFor(db, sale.lines.map((l) => l.product_id));
+      ctx.send(renderReceipt(co, sale, { settings: S.settingsOf(db, row.company_id) }));
     });
     r.get('/print/shop/labels', requirePerm('read'), (ctx) => {
       const ids = String(ctx.query.ids || '').split(',').map(Number).filter(Boolean);
@@ -487,7 +489,8 @@ export default {
         const it = getItem(cid(ctx), id);
         if (!it) continue;
         const p = promos.find((x) => x.kind === 'price' && Number(x.product_id) === it.id && (!x.start_date || x.start_date <= today()) && (!x.end_date || x.end_date >= today()));
-        for (let k = 0; k < copies; k++) list.push({ ...it, promo_price: p ? p.value : undefined });
+        const w = webInfoFor(db, [it.id])[it.id];
+        for (let k = 0; k < copies; k++) list.push({ ...it, promo_price: p ? p.value : undefined, condition_line: w?.line || '', warranty_months: w?.warranty_months || 0 });
       }
       ctx.send(renderLabels(company(ctx), list, { autoPrint: ctx.query.print === '1' }));
     });

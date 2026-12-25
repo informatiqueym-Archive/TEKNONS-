@@ -46,7 +46,10 @@ const shopStore = meta.stores[0];
 await put(`/api/shop/stores/${shopStore.id}`, { name: `${SHORT} Akwa`, address: 'Rue Joss, Akwa, Douala', phone: '673 799 674' });
 await put('/api/shop/settings', { manager_pin: '2580', points_per_amount: 5000, point_value: 50, min_points_redeem: 100, max_discount_pct: 5,
   receipt_footer: 'Garantie selon l\'étiquette, sur présentation de ce ticket. Échange sous 7 jours si défaut constaté. WhatsApp : 673 799 674' });
-await put('/api/shop/web/settings', { enabled: true, store_id: shopStore.id, tagline: 'Téléphones, ordinateurs et électronique d\'occasion importés des USA et d\'Europe. Testés, garantis, livrés à Douala.',
+await put('/api/shop/web/settings', { enabled: true, store_id: shopStore.id,
+  tagline_en: 'Used phones, computers and electronics imported from the USA and Europe. Tested, with warranty, delivered in Douala.',
+  about_en: 'Every device is checked in our workshop before it goes on sale: battery, screen, cameras, network. You see the real condition, every defect and the warranty on each listing.',
+  hours_en: 'Monday to Saturday, 8:30 am – 7:30 pm', tagline: 'Téléphones, ordinateurs et électronique d\'occasion importés des USA et d\'Europe. Testés, garantis, livrés à Douala.',
   about: 'Chaque appareil est contrôlé dans notre atelier avant la mise en vente : batterie, écran, caméras, réseau. Vous voyez l\'état réel et la garantie sur chaque fiche.',
   whatsapp: '237673799674', pickup_address: 'Rue Joss, Akwa (face à la pharmacie du Centre), Douala', city: 'Douala', delivery_fee_city: 1500, delivery_fee_other: 5000, cod: true, hours: 'Lundi à samedi, 8 h 30 – 19 h 30' });
 
@@ -66,15 +69,15 @@ const ITEMS = [
   ['tel', 'iPhone 13 Pro 128 Go – Bleu Alpin', 365000, 290000, 'usa', 2, { brand: 'Apple', condition: 'tres_bon', origin: 'USA', warranty: 6, new_price: 650000, kind: 'phone', color: '#8fa9c4', featured: 1,
     specs: S({ 'Stockage': '128 Go', 'Batterie': '89 % de capacité', 'Écran': '6,1" Super Retina XDR 120 Hz, sans rayure', 'Réseau': 'Débloqué tout opérateur (MTN, Orange, Camtel)', 'Face ID': 'Fonctionne', 'Inclus': 'Câble USB-C vers Lightning, coque offerte' }),
     desc: 'Importé des États-Unis, débloqué. Légères traces d\'usage sur le cadre, écran parfait. Testé : réseau, Face ID, caméras, haut-parleurs.' }],
-  ['tel', 'iPhone 12 64 Go – Noir', 215000, 165000, 'usa', 3, { brand: 'Apple', condition: 'bon', origin: 'USA', warranty: 3, new_price: 420000, kind: 'phone', color: '#2b2b2e', cams: 2,
-    specs: S({ 'Stockage': '64 Go', 'Batterie': '84 %', 'Écran': '6,1" OLED, micro-rayures invisibles écran allumé', 'Réseau': 'Débloqué', 'Inclus': 'Câble' }), desc: 'Bon état général, quelques marques au dos. Parfait premier iPhone.' }],
-  ['tel', 'iPhone 11 128 Go – Blanc', 165000, 125000, 'eu', 2, { brand: 'Apple', condition: 'tres_bon', origin: 'Europe (Belgique)', warranty: 3, new_price: 330000, kind: 'phone', color: '#f0efe9', cams: 2,
+  ['tel', 'iPhone 12 64 Go – Noir', 215000, 165000, 'usa', 3, { defects: ['body_marks', 'screen_scratch'], brand: 'Apple', condition: 'bon', origin: 'USA', warranty: 3, new_price: 420000, kind: 'phone', color: '#2b2b2e', cams: 2,
+    specs: S({ 'Stockage': '64 Go', 'Batterie': '84 %', 'Écran': '6,1" OLED', 'Réseau': 'Débloqué', 'Inclus': 'Câble' }), desc: 'Bon état général, quelques marques au dos. Parfait premier iPhone.' }],
+  ['tel', 'iPhone 11 128 Go – Blanc', 165000, 125000, 'eu', 2, { refurb: 1, brand: 'Apple', condition: 'tres_bon', origin: 'Europe (Belgique)', warranty: 3, new_price: 330000, kind: 'phone', color: '#f0efe9', cams: 2,
     specs: S({ 'Stockage': '128 Go', 'Batterie': '91 %', 'Écran': '6,1" Liquid Retina', 'Réseau': 'Débloqué' }), desc: 'Reconditionné en Belgique, batterie récente.' }],
-  ['tel', 'iPhone XR 64 Go – Rouge', 115000, 85000, 'eu', 1, { brand: 'Apple', condition: 'bon', origin: 'Europe (France)', warranty: 3, new_price: 250000, kind: 'phone', color: '#c8102e', cams: 1,
+  ['tel', 'iPhone XR 64 Go – Rouge', 115000, 85000, 'eu', 1, { defects: ['battery_weak', 'no_box'], brand: 'Apple', condition: 'bon', origin: 'Europe (France)', warranty: 3, new_price: 250000, kind: 'phone', color: '#c8102e', cams: 1,
     specs: S({ 'Stockage': '64 Go', 'Batterie': '82 %', 'Réseau': 'Débloqué' }), desc: 'Dernier exemplaire en rouge.' }],
   ['tel', 'Samsung Galaxy S22 Ultra 256 Go – Noir', 395000, 315000, 'usa', 1, { brand: 'Samsung', condition: 'comme_neuf', origin: 'USA', warranty: 6, new_price: 720000, kind: 'phone', color: '#1f2226', featured: 1,
     specs: S({ 'Stockage': '256 Go / 12 Go RAM', 'Écran': '6,8" Dynamic AMOLED 120 Hz', 'Stylet': 'S Pen inclus', 'Double SIM': 'Oui (SIM + eSIM)', 'Réseau': 'Débloqué' }), desc: 'Comme neuf, aucune trace. Version US débloquée.' }],
-  ['tel', 'Samsung Galaxy S21 128 Go – Violet', 185000, 140000, 'eu', 2, { brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (Allemagne)', warranty: 3, new_price: 380000, kind: 'phone', color: '#a99bc9',
+  ['tel', 'Samsung Galaxy S21 128 Go – Violet', 185000, 140000, 'eu', 2, { defects: ['screen_scratch'], brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (Allemagne)', warranty: 3, new_price: 380000, kind: 'phone', color: '#a99bc9',
     specs: S({ 'Stockage': '128 Go / 8 Go RAM', 'Écran': '6,2" AMOLED 120 Hz', 'Double SIM': 'Oui' }), desc: 'Version européenne double SIM.' }],
   ['tel', 'Samsung Galaxy A54 128 Go – Lime', 145000, 112000, 'eu', 3, { brand: 'Samsung', condition: 'comme_neuf', origin: 'Europe (France)', warranty: 6, new_price: 230000, kind: 'phone', color: '#d4e9a6',
     specs: S({ 'Stockage': '128 Go / 8 Go RAM', 'Batterie': '5 000 mAh', 'Double SIM': 'Oui' }), desc: 'Quasi neuf, sous garantie.' }],
@@ -82,27 +85,27 @@ const ITEMS = [
     specs: S({ 'Stockage': '128 Go', 'Appareil photo': '50 MP, le meilleur en basse lumière', 'Réseau': 'Débloqué' }), desc: 'Pour les amateurs de photo.' }],
   ['pc', 'MacBook Air M1 13" 8 Go / 256 Go – Gris sidéral', 385000, 305000, 'usa', 2, { brand: 'Apple', condition: 'tres_bon', origin: 'USA', warranty: 6, new_price: 700000, kind: 'laptop', color: '#9a9ca1', featured: 1,
     specs: S({ 'Processeur': 'Apple M1', 'Mémoire': '8 Go', 'Stockage': '256 Go SSD', 'Batterie': '93 %, 15 h d\'autonomie', 'Clavier': 'QWERTY US (autocollants AZERTY offerts)' }), desc: 'Silencieux, rapide, autonomie d\'une journée.' }],
-  ['pc', 'MacBook Pro 2019 13" i5 / 8 Go / 256 Go', 295000, 230000, 'usa', 1, { brand: 'Apple', condition: 'bon', origin: 'USA', warranty: 3, new_price: 650000, kind: 'laptop', color: '#b9bbbf',
+  ['pc', 'MacBook Pro 2019 13" i5 / 8 Go / 256 Go', 295000, 230000, 'usa', 1, { defects: ['body_marks', 'keyboard'], brand: 'Apple', condition: 'bon', origin: 'USA', warranty: 3, new_price: 650000, kind: 'laptop', color: '#b9bbbf',
     specs: S({ 'Processeur': 'Intel Core i5 quadricœur', 'Mémoire': '8 Go', 'Stockage': '256 Go SSD', 'Touch Bar': 'Oui' }), desc: 'Quelques marques sur la coque.' }],
-  ['pc', 'HP EliteBook 840 G6 i5 / 16 Go / 512 Go', 205000, 150000, 'eu', 4, { brand: 'HP', condition: 'tres_bon', origin: 'Europe (Pays-Bas)', warranty: 6, new_price: 520000, kind: 'laptop', color: '#c4c7cc', featured: 1,
+  ['pc', 'HP EliteBook 840 G6 i5 / 16 Go / 512 Go', 205000, 150000, 'eu', 4, { refurb: 1, brand: 'HP', condition: 'tres_bon', origin: 'Europe (Pays-Bas)', warranty: 6, new_price: 520000, kind: 'laptop', color: '#c4c7cc', featured: 1,
     specs: S({ 'Processeur': 'Intel Core i5 8e génération', 'Mémoire': '16 Go', 'Stockage': '512 Go SSD', 'Écran': '14" Full HD', 'Système': 'Windows 11 Pro', 'Clavier': 'AZERTY rétroéclairé' }), desc: 'Le portable pro par excellence, idéal bureau et étudiants.' }],
-  ['pc', 'Dell Latitude 7490 i7 / 16 Go / 256 Go', 195000, 142000, 'usa', 3, { brand: 'Dell', condition: 'bon', origin: 'USA', warranty: 3, new_price: 480000, kind: 'laptop', color: '#3a3d42', dark: true,
+  ['pc', 'Dell Latitude 7490 i7 / 16 Go / 256 Go', 195000, 142000, 'usa', 3, { refurb: 1, brand: 'Dell', condition: 'bon', origin: 'USA', warranty: 3, new_price: 480000, kind: 'laptop', color: '#3a3d42', dark: true,
     specs: S({ 'Processeur': 'Intel Core i7 8e génération', 'Mémoire': '16 Go', 'Stockage': '256 Go SSD', 'Écran': '14" Full HD', 'Système': 'Windows 11 Pro' }), desc: 'Robuste, batterie neuve installée.' }],
-  ['pc', 'Lenovo ThinkPad T480 i5 / 8 Go / 256 Go', 155000, 110000, 'eu', 3, { brand: 'Lenovo', condition: 'tres_bon', origin: 'Europe (Allemagne)', warranty: 3, new_price: 400000, kind: 'laptop', color: '#26282b', dark: true,
+  ['pc', 'Lenovo ThinkPad T480 i5 / 8 Go / 256 Go', 155000, 110000, 'eu', 3, { refurb: 1, brand: 'Lenovo', condition: 'tres_bon', origin: 'Europe (Allemagne)', warranty: 3, new_price: 400000, kind: 'laptop', color: '#26282b', dark: true,
     specs: S({ 'Processeur': 'Intel Core i5 8e génération', 'Mémoire': '8 Go', 'Stockage': '256 Go SSD', 'Batterie': 'Double batterie' }), desc: 'Increvable, double batterie pour les coupures.' }],
-  ['pc', 'HP ProBook 450 G7 i3 / 8 Go / 256 Go', 135000, 98000, 'eu', 2, { brand: 'HP', condition: 'bon', origin: 'Europe (France)', warranty: 3, new_price: 330000, kind: 'laptop', color: '#a7abb1',
+  ['pc', 'HP ProBook 450 G7 i3 / 8 Go / 256 Go', 135000, 98000, 'eu', 2, { defects: ['no_box'], brand: 'HP', condition: 'bon', origin: 'Europe (France)', warranty: 3, new_price: 330000, kind: 'laptop', color: '#a7abb1',
     specs: S({ 'Processeur': 'Intel Core i3 10e génération', 'Écran': '15,6" avec pavé numérique', 'Système': 'Windows 11' }), desc: 'Grand écran à petit prix.' }],
-  ['tab', 'iPad 9e génération 64 Go Wi-Fi', 155000, 118000, 'usa', 2, { brand: 'Apple', condition: 'comme_neuf', origin: 'USA', warranty: 6, new_price: 270000, kind: 'tablet', color: '#9a9ca1',
+  ['tab', 'iPad 9e génération 64 Go Wi-Fi', 155000, 118000, 'usa', 2, { refurb: 1, brand: 'Apple', condition: 'comme_neuf', origin: 'USA', warranty: 6, new_price: 270000, kind: 'tablet', color: '#9a9ca1',
     specs: S({ 'Stockage': '64 Go', 'Écran': '10,2" Retina', 'Connexion': 'Wi-Fi' }), desc: 'Parfait pour les enfants et l\'école.' }],
-  ['tab', 'Samsung Galaxy Tab A8 32 Go 4G', 95000, 70000, 'eu', 2, { brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (Espagne)', warranty: 3, new_price: 180000, kind: 'tablet', color: '#55585e',
+  ['tab', 'Samsung Galaxy Tab A8 32 Go 4G', 95000, 70000, 'eu', 2, { defects: ['no_box'], brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (Espagne)', warranty: 3, new_price: 180000, kind: 'tablet', color: '#55585e',
     specs: S({ 'Stockage': '32 Go + microSD', 'Écran': '10,5"', 'Connexion': '4G + Wi-Fi, appels possibles' }), desc: 'Avec carte SIM : internet partout.' }],
   ['tv', 'Samsung Smart TV 55" 4K Crystal UHD', 245000, 185000, 'eu', 2, { brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (Belgique)', warranty: 6, new_price: 450000, kind: 'tv', color: '#2a2c30', featured: 1,
     specs: S({ 'Taille': '55" (139 cm)', 'Résolution': '4K UHD', 'Smart TV': 'Netflix, YouTube, Canal+', 'Inclus': 'Télécommande, pied, câble' }), desc: 'Image impeccable, livrée et installée à Douala.' }],
-  ['tv', 'LG Smart TV 43" Full HD', 135000, 98000, 'eu', 2, { brand: 'LG', condition: 'bon', origin: 'Europe (France)', warranty: 3, new_price: 260000, kind: 'tv', color: '#3a3d42',
+  ['tv', 'LG Smart TV 43" Full HD', 135000, 98000, 'eu', 2, { defects: ['body_marks'], brand: 'LG', condition: 'bon', origin: 'Europe (France)', warranty: 3, new_price: 260000, kind: 'tv', color: '#3a3d42',
     specs: S({ 'Taille': '43" (109 cm)', 'Résolution': 'Full HD', 'Smart TV': 'webOS, YouTube, Netflix' }), desc: 'Petite trace sur le cadre, invisible de face.' }],
   ['jeu', 'PlayStation 5 Standard 825 Go + 1 manette', 335000, 270000, 'usa', 1, { brand: 'Sony', condition: 'tres_bon', origin: 'USA', warranty: 6, new_price: 520000, kind: 'console', color: '#f2f2f2', accent: '#111318', featured: 1,
     specs: S({ 'Version': 'Avec lecteur disque', 'Stockage': '825 Go', 'Inclus': 'Manette DualSense, câbles' }), desc: 'Testée avec 3 jeux, ventilation nettoyée.' }],
-  ['jeu', 'PlayStation 4 Pro 1 To + 2 manettes', 185000, 140000, 'eu', 2, { brand: 'Sony', condition: 'bon', origin: 'Europe (Italie)', warranty: 3, new_price: 330000, kind: 'console', color: '#1b1c20', accent: '#2c2e33',
+  ['jeu', 'PlayStation 4 Pro 1 To + 2 manettes', 185000, 140000, 'eu', 2, { defects: ['body_marks'], brand: 'Sony', condition: 'bon', origin: 'Europe (Italie)', warranty: 3, new_price: 330000, kind: 'console', color: '#1b1c20', accent: '#2c2e33',
     specs: S({ 'Stockage': '1 To', 'Inclus': '2 manettes, FIFA 23' }), desc: 'Livrée avec FIFA 23.' }],
   ['jeu', 'Nintendo Switch OLED – Blanc', 215000, 165000, 'usa', 1, { brand: 'Nintendo', condition: 'comme_neuf', origin: 'USA', warranty: 6, new_price: 330000, kind: 'console', color: '#f4f4f4', accent: '#e60012',
     specs: S({ 'Écran': '7" OLED', 'Stockage': '64 Go' }), desc: 'Comme neuve, en boîte.' }],
@@ -114,16 +117,40 @@ const ITEMS = [
     specs: S({ 'Autonomie': '20 h', 'Étanche': 'IP67', 'Powerbank': 'Recharge votre téléphone' }), desc: 'Le son qui tient toute la soirée.' }],
   ['watch', 'Apple Watch Series 7 45 mm GPS', 135000, 98000, 'usa', 2, { brand: 'Apple', condition: 'tres_bon', origin: 'USA', warranty: 3, new_price: 260000, kind: 'watch', color: '#3b3e44',
     specs: S({ 'Taille': '45 mm', 'Batterie': '92 %', 'Bracelet': 'Sport, neuf' }), desc: 'Bracelet neuf offert.' }],
-  ['watch', 'Samsung Galaxy Watch 5 44 mm', 85000, 62000, 'eu', 2, { brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (France)', warranty: 3, new_price: 180000, kind: 'watch', color: '#56595f',
+  ['watch', 'Samsung Galaxy Watch 5 44 mm', 85000, 62000, 'eu', 2, { defects: ['no_charger', 'no_box'], brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (France)', warranty: 3, new_price: 180000, kind: 'watch', color: '#56595f',
     specs: S({ 'Taille': '44 mm', 'Fonctions': 'Cardio, sommeil, SpO2' }), desc: '' }],
+  ['audio', 'AirPods 3e génération – neufs', 95000, 72000, 'usa', 3, { brand: 'Apple', condition: 'neuf', origin: 'USA', warranty: 12, new_price: 120000, kind: 'earbuds', color: '#f7f7f5', specs: S({ 'Boîtier': 'MagSafe' }), desc: 'Boîte scellée, jamais ouverte.' }],
+  ['tel', 'iPhone X 64 Go – pour pièces', 35000, 18000, 'usa', 1, { pieces: 1, defects: ['screen_crack', 'faceid', 'battery_replace'], brand: 'Apple', origin: 'USA', warranty: 0, new_price: 0, kind: 'phone', color: '#2b2b2e', specs: S({ 'Stockage': '64 Go', 'Panne': 'écran cassé' }), desc: 'Carte mère fonctionnelle, idéal pour un réparateur.' }],
+  ['tel', 'Samsung Galaxy S10 128 Go – écran cassé', 30000, 15000, 'eu', 1, { pieces: 1, defects: ['screen_crack', 'camera_back'], brand: 'Samsung', origin: 'Europe (France)', warranty: 0, new_price: 0, kind: 'phone', color: '#1f2226', specs: S({ 'Stockage': '128 Go' }), desc: 'S\'allume, écran à remplacer.' }],
+  ['pc', 'MacBook Air 2017 13" – pour pièces', 45000, 25000, 'usa', 1, { pieces: 1, defects: ['no_power', 'no_charger'], brand: 'Apple', origin: 'USA', warranty: 0, new_price: 0, kind: 'laptop', color: '#c9cbcf', specs: S({ 'Panne': 'carte mère HS' }), desc: 'Écran, clavier et coque en bon état pour récupération.' }],
   ['acc', 'Chargeur rapide USB-C 20 W', 8000, 3500, 'local', 25, { brand: 'Générique', condition: 'neuf', origin: '', warranty: 1, new_price: 0, kind: 'charger', color: '#f5f5f5', specs: S({ 'Puissance': '20 W' }), desc: 'Compatible iPhone et Android.' }],
   ['acc', 'Coque silicone iPhone (tous modèles)', 5000, 1800, 'local', 40, { brand: 'Générique', condition: 'neuf', origin: '', warranty: 0, kind: 'charger', color: '#2a6fdb', specs: S({}), desc: 'Précisez le modèle à la commande.' }],
   ['acc', 'Verre trempé (pose offerte)', 3000, 800, 'local', 60, { brand: 'Générique', condition: 'neuf', origin: '', warranty: 0, kind: 'charger', color: '#d7e6f5', specs: S({}), desc: 'Posé gratuitement en boutique.' }],
 ];
+const DESC_EN = {
+  'iPhone 13 Pro 128 Go – Bleu Alpin': 'Excellent condition, 120 Hz screen, battery at 89%. Ready to use with any carrier.',
+  'iPhone 12 64 Go – Noir': 'Good overall condition, a few marks on the back. A perfect first iPhone.',
+  'iPhone 11 128 Go – Blanc': 'Refurbished in Belgium, recent battery.', 'iPhone XR 64 Go – Rouge': 'Last one in red.',
+  'Samsung Galaxy S22 Ultra 256 Go – Noir': 'Like new, no marks. Unlocked US version.', 'Samsung Galaxy S21 128 Go – Violet': 'European dual-SIM version.',
+  'Samsung Galaxy A54 128 Go – Lime': 'Almost new, still under warranty.', 'Google Pixel 7 128 Go – Neige': 'For photo lovers.',
+  'MacBook Air M1 13" 8 Go / 256 Go – Gris sidéral': 'Silent, fast, a full day of battery.', 'MacBook Pro 2019 13" i5 / 8 Go / 256 Go': 'A few marks on the case.',
+  'HP EliteBook 840 G6 i5 / 16 Go / 512 Go': 'The classic business laptop, ideal for office and students.', 'Dell Latitude 7490 i7 / 16 Go / 256 Go': 'Sturdy, new battery fitted.',
+  'Lenovo ThinkPad T480 i5 / 8 Go / 256 Go': 'Tough, with two batteries for power cuts.', 'HP ProBook 450 G7 i3 / 8 Go / 256 Go': 'Big screen, small price.',
+  'iPad 9e génération 64 Go Wi-Fi': 'Perfect for children and school.', 'Samsung Galaxy Tab A8 32 Go 4G': 'With a SIM card: internet everywhere.',
+  'Samsung Smart TV 55" 4K Crystal UHD': 'Perfect picture, delivered and installed in Douala.', 'LG Smart TV 43" Full HD': 'Small mark on the frame, invisible from the front.',
+  'PlayStation 5 Standard 825 Go + 1 manette': 'Tested with 3 games, fan cleaned.', 'PlayStation 4 Pro 1 To + 2 manettes': 'Comes with FIFA 23.',
+  'Nintendo Switch OLED – Blanc': 'Like new, in its box.', 'AirPods Pro (2e génération)': 'New ear tips included.', 'Casque Bose QuietComfort 45': 'New ear cushions.',
+  'Enceinte JBL Charge 5': 'Sound that lasts all evening.', 'Apple Watch Series 7 45 mm GPS': 'Free new strap.', 'AirPods 3e génération – neufs': 'Sealed box, never opened.',
+  'iPhone X 64 Go – pour pièces': 'Working motherboard, ideal for a repairer.', 'Samsung Galaxy S10 128 Go – écran cassé': 'Powers on, screen needs replacing.',
+  'MacBook Air 2017 13" – pour pièces': 'Screen, keyboard and case in good shape for parts.', 'Chargeur rapide USB-C 20 W': 'Works with iPhone and Android.',
+  'Coque silicone iPhone (tous modèles)': 'Tell us your model when ordering.', 'Verre trempé (pose offerte)': 'Fitted free in store.',
+};
 const items = [];
 for (const [c, name, price, cost, s, qty, w] of ITEMS) {
   const it = await post('/api/shop/items', { name, category_id: cats[c], retail_price: price, purchase_price: cost, supplier_id: sup[s], generate_barcode: true, min_stock: c === 'acc' ? 10 : 1, reorder_qty: c === 'acc' ? 30 : 2, quick: c === 'acc' ? 1 : 0, unit: 'u' });
-  await put(`/api/shop/web/items/${it.id}`, { published: true, featured: !!w.featured, brand: w.brand, condition: w.condition, origin: w.origin, warranty_months: w.warranty, new_price: w.new_price || 0,
+  const cond = w.condition === 'neuf' ? 'neuf' : w.pieces ? 'pieces' : w.refurb ? 'reconditionne' : 'occasion';
+  await put(`/api/shop/web/items/${it.id}`, { published: true, featured: !!w.featured, brand: w.brand, condition: cond, grade: ['neuf', 'pieces'].includes(cond) ? '' : w.condition, defects: w.defects || [],
+    description_en: DESC_EN[name] || '', origin: w.origin, warranty_months: w.warranty, new_price: w.new_price || 0,
     description: w.desc, specs: w.specs, photos: photosFor(w.kind, w.color, w) });
   items.push({ ...it, price, cost, qty, s, c });
 }
@@ -197,9 +224,16 @@ const orders = [
   ['Boris Ekotto', '670998877', 'city', 'Deido, rue des écoles', 'orange_money', ['MacBook Air M1'], 'new', 0],
   ['Fatima Abdou', '655443322', 'city', 'Bonapriso, rue Njo-Njo', 'cod', ['iPhone 13 Pro', 'Verre trempé'], 'new', 0],
 ];
+const SPOT = { Bonamoussadi: [4.0917, 9.7454], Bali: [4.0435, 9.6966], Makepe: [4.0784, 9.7393], Logbessou: [4.1072, 9.7697], Deido: [4.0612, 9.7086], Bonapriso: [4.0303, 9.6945] };
+const dayIso = (k) => new Date(Date.now() + 3600e3 + k * 864e5).toISOString().slice(0, 10);
+let oi = 0;
 for (const [name, phone, delivery, address, pay, names, status, daysAgo] of orders) {
+  const [area, ...rest] = address.split(', '); const landmark = rest.join(', ');
+  const open = ['new', 'confirmed', 'shipped'].includes(status); const k = oi++;
+  const when = open ? { wanted_date: dayIso(status === 'shipped' ? 0 : status === 'confirmed' ? 0 : 1), wanted_time: ['10:00', '15:30', '17:00', '11:30', '14:00'][k % 5] } : {};
+  const pos = SPOT[area] && k % 2 === 0 ? { lat: SPOT[area][0], lng: SPOT[area][1] } : {};
   const counts = {}; for (const n of names) { const it = byName(n); counts[it.id] = (counts[it.id] || 0) + 1; }
-  const o = await pub('POST', '/api/store/orders', { name, phone, delivery, address, city: delivery === 'other' ? 'Yaoundé' : 'Douala', payment_method: pay, lines: Object.entries(counts).map(([product_id, qty]) => ({ product_id: Number(product_id), qty })) });
+  const o = await pub('POST', '/api/store/orders', { name, phone, delivery, area: delivery === 'other' ? rest[0] || area : area, landmark: delivery === 'other' ? rest.slice(1).join(', ') : landmark, ...when, ...(delivery === 'pickup' ? {} : pos), lang: name === 'Boris Ekotto' ? 'en' : 'fr', city: delivery === 'other' ? 'Yaoundé' : 'Douala', payment_method: pay, lines: Object.entries(counts).map(([product_id, qty]) => ({ product_id: Number(product_id), qty })) });
   if (pay !== 'cod' && status !== 'cancelled') {
     await pub('POST', `/api/store/orders/${o.token}/pay`, { provider: pay, phone });
     db.run("UPDATE shop_web_orders SET momo_at = ? WHERE token = ?", new Date(Date.now() - 60000).toISOString(), o.token);
@@ -211,7 +245,7 @@ for (const [name, phone, delivery, address, pay, names, status, daysAgo] of orde
   for (const st of steps) await post(`/api/shop/web/orders/${row.id}/status`, { status: st, payment_method: 'cash' });
   if (daysAgo) {
     const t = new Date(Date.now() - daysAgo * 864e5 - rnd(1, 6) * 3600e3).toISOString();
-    db.run('UPDATE shop_web_orders SET created_at = ?, updated_at = ? WHERE id = ?', t, t, row.id);
+    db.run('UPDATE shop_web_orders SET created_at = ?, updated_at = ?, wanted_date = ?, wanted_time = ? WHERE id = ?', t, t, new Date(Date.parse(t) + 20 * 3600e3).toISOString().slice(0, 10), '16:00', row.id);
     const sid = db.get('SELECT sale_id FROM shop_web_orders WHERE id = ?', row.id).sale_id;
     if (sid) db.run('UPDATE shop_sales SET created_at = ? WHERE id = ?', new Date(Date.parse(t) + 20 * 3600e3).toISOString(), sid);
   } else {
