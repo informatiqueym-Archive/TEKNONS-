@@ -5,6 +5,7 @@ import { api } from './api.js';
 import { state, L, esc, money, moneyShort, num, dt, today, monthStart, qs, icon, can, canAny, table, field, dialog, toast, showError, confirmDlg, pill, offlineNote } from './ui.js';
 import { barcodeSvg } from './barcode.js';
 import { cameraScan, customerDialog, withPin, resetCatalog } from './pos.js';
+import { dashBanner } from './eshop.js';
 
 export const routes = [];
 const R = (path, fn, live = false) => routes.push([path, fn, live]);
@@ -89,6 +90,7 @@ export async function dashboard(ctx) {
       <div class="row between lrow"><span>${L('Clients fidélité', 'Loyalty members')}</span><b class="num">${num(d.wallets.n)}</b></div>
       <a class="btn sm" style="margin-top:10px" href="#/shop/customers">${L('Voir les clients', 'View customers')}</a></div>
   </div>`;
+  dashBanner().then((h) => { if (h && ctx.el.isConnected) ctx.el.insertAdjacentHTML("afterbegin", h); });
 }
 dashboard.noLiveRender = false;
 

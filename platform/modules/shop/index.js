@@ -17,16 +17,18 @@ import * as P from './purchasing.js';
 import * as R from './reports.js';
 import { stockList, expiringLots, assertStore } from './stock.js';
 import { renderReceipt, renderLabels, renderZReport, renderPO } from './print.js';
+import { migrateEshop, eshopRoutes, reservedMap } from './eshop.js';
 
 export default {
   id: 'shop',
   requires: ['accounting'],
   name: { fr: 'Teknons POS', en: 'Teknons POS' },
   brand: { name: 'Teknons POS', short: 'POS', description: 'Caisse, stock et fidélité pour boutiques et supermarchés. FCFA, MTN MoMo, Orange Money.', navy: '#0A2540', accent: '#0B8AC9' },
-  migrate: migrateShop,
+  migrate: (db) => { migrateShop(db); migrateEshop(db); },
   onCompanyCreated: seedCompanyShop,
 
   routes(r, { db, bus, momo }) {
+    eshopRoutes(r, { db, bus, momo });
     const cid = (ctx) => ctx.user.company_id;
     const company = (ctx) => db.get('SELECT * FROM companies WHERE id = ?', cid(ctx));
     const changed = (ctx, entity, id) => bus.emit(cid(ctx), 'change', { entity, id });
@@ -232,6 +234,8 @@ export default {
       const items = db.all(`SELECT p.id product_id, p.name, p.unit, p.vat_rate, i.barcode, i.category_id, i.retail_price, i.wholesale_price, i.wholesale_min_qty, i.by_weight, i.plu, i.quick,
           COALESCE((SELECT qty FROM shop_stock WHERE store_id = ? AND product_id = p.id), 0) qty
         FROM shop_items i JOIN products p ON p.id = i.product_id WHERE i.company_id = ? AND p.active = 1 ORDER BY p.name`, store, c);
+      const reserved = reservedMap(db, c);
+      for (const it of items) if (reserved[it.product_id]) { it.reserved = reserved[it.product_id]; it.qty -= it.reserved; }
       return { store_id: store, at: now(), items, promos: S.activePromos(db, c), categories: db.all('SELECT * FROM shop_categories WHERE company_id = ? ORDER BY position, name', c),
         customers: db.all(`SELECT p.id partner_id, p.name, p.phone, sc.card_no, sc.price_level, sc.points, sc.wallet, sc.bonus, sc.credit_limit FROM partners p JOIN shop_customers sc ON sc.partner_id = p.id
           WHERE p.company_id = ? AND p.active = 1 ORDER BY p.name LIMIT 5000`, c) };

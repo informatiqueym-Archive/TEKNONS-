@@ -1,0 +1,27 @@
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0B1433;color:#fff;z-index:50;font-family:'Hanken Grotesk',system-ui,sans-serif}
+.ld-card{text-align:center;display:grid;gap:10px;justify-items:center;padding:24px}.ld-card b{font-size:24px}.ld-card p{margin:0;opacity:.8}
+.ld-track{width:220px;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}#load-bar{height:100%;width:2%;background:#2F9BFF;transition:width .3s}
+.demo-pill{position:fixed;left:50%;transform:translateX(-50%);top:0;border-radius:0 0 10px 10px !important;padding:3px 4px 4px 12px !important;font-size:12px !important;z-index:40;display:flex;gap:8px;align-items:center;background:#0B1433;color:#fff;border-radius:999px;padding:6px 6px 6px 14px;font:600 13px 'Hanken Grotesk',system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.demo-pill button{border:0;border-radius:8px;padding:3px 10px !important;background:rgba(255,255,255,.14);color:#fff;font:inherit;padding:6px 12px;cursor:pointer}
+@media(max-width:900px){.demo-pill{display:none}.demo-pill.store{display:flex;top:auto;bottom:96px;left:0;transform:none;border-radius:0 10px 10px 0 !important}.demo-pill.store>span,.demo-pill.store [data-r]{display:none}}
+.demo-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:70px;z-index:60;background:#0B1433;color:#fff;padding:10px 16px;border-radius:10px;font:500 14px 'Hanken Grotesk',system-ui,sans-serif;max-width:90vw}
+dialog.demo-doc{border:0;padding:16px;background:transparent;max-width:none;max-height:none;width:100%;height:100%;margin:0;display:grid;place-items:center}dialog.demo-doc::backdrop{background:rgba(5,10,30,.55)}
+.demo-doc-box{background:#fff;color:#111;border-radius:14px;width:min(460px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;font-family:'Hanken Grotesk',system-ui,sans-serif}
+.demo-doc-box.small{padding:18px;gap:8px}.demo-doc-box.small p{margin:4px 0 12px;color:#444}
+.demo-doc-top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #e5e7eb}
+.demo-doc-box iframe{border:0;width:100%;height:62vh;background:#fff}.demo-doc-box>p{margin:0;padding:8px 14px 12px;font-size:13px;color:#555}
+.demo-doc button,.demo-cd button{border:1px solid #d0d5dd;background:#fff;color:#0B1433;border-radius:8px;padding:8px 14px;font:600 14px inherit;cursor:pointer;min-height:40px}
+.demo-row{display:flex;gap:8px;justify-content:flex-end}.demo-doc button.pri{background:#0B1433;color:#fff;border-color:#0B1433}
+.demo-cd{position:fixed;left:12px;bottom:12px;z-index:45;width:min(420px,calc(100vw - 24px));background:#0B1433;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.demo-cd-top{display:flex;justify-content:space-between;align-items:center;color:#fff;padding:6px 8px 6px 12px;font:600 13px 'Hanken Grotesk',system-ui,sans-serif}.demo-cd-top span{display:flex;gap:6px}
+.demo-cd button{min-height:32px;padding:4px 10px;font-size:13px}
+.demo-cd-frame{position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;background:#000}
+.demo-cd-frame iframe{position:absolute;left:0;top:0;width:1024px;height:640px;border:0;transform-origin:0 0;transform:scale(calc(var(--w,420) / 1024))}
+.demo-cd.big{left:12px;right:12px;width:auto;top:12px;bottom:12px}.demo-cd.big .demo-cd-frame{aspect-ratio:auto;height:calc(100% - 44px)}
+.demo-quick{max-width:420px;width:100%;margin:14px auto 0;display:grid;gap:8px;font-family:'Hanken Grotesk',system-ui,sans-serif;background:#fff;color:#0B1433;border-radius:16px;padding:18px}
+.demo-quick>b{font-size:15px}.demo-quick p{margin:4px 0 0;font-size:13px;opacity:.75}
+.demo-quick button{display:grid;text-align:left;gap:2px;border:1px solid #d6dbe6;background:#f4f7fc;color:#0B1433;border-radius:10px;padding:10px 14px;font:inherit;cursor:pointer;min-height:44px}
+.demo-quick button span{font-weight:700}.demo-quick button small{opacity:.75}.demo-quick button.wait{opacity:.6}
+body.demo-embed .demo-pill{display:none}
+.demo-quick .demo-reset{display:block;text-align:center;background:none;border:0;min-height:36px;color:#0B8AC9;font-weight:600}
+.demo-quick .demo-store{display:grid;gap:2px;background:#0B8AC9;color:#fff;border-radius:10px;padding:12px 14px;text-decoration:none;margin-bottom:6px}.demo-store span{font-weight:800}.demo-store small{opacity:.9}

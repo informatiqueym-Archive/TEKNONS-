@@ -1,0 +1,228 @@
+// Demo electronics shop for Teknons POS + online store: used phones, laptops,
+// tablets, TVs and consoles imported from the USA and Europe, sold at the till
+// and online, with one shared stock.
+//   MODULES=shop DATA_DIR=./data node scripts/seed-electronics.mjs   → demo@teknons.cm / demo1234
+// Goes through the real HTTP API, so stock, sales, loyalty and accounting stay consistent.
+import path from 'node:path';
+import { createApp } from '../app.js';
+import { createCompany } from '../core/routes.js';
+import { hashPassword } from '../core/auth.js';
+import { now } from '../core/schema.js';
+import { photosFor } from './demo-photos.mjs';
+
+const dataDir = process.env.DATA_DIR || path.resolve('data');
+const env = { ...process.env, MODULES: 'shop', MOMO_MODE: process.env.MOMO_MODE || 'simulation' };
+const app = createApp({ dbFile: path.join(dataDir, 'teknons.db'), env, jobs: false });
+const { db, modules } = app;
+const email = 'demo@teknons.cm', password = 'demo1234';
+if (db.get('SELECT id FROM users WHERE email = ?', email)) { console.log('Demo company already exists:', email); process.exit(0); }
+const SHOP = process.env.SHOP_NAME || 'Wouri Tech Import';
+const SHORT = process.env.SHOP_SHORT || SHOP;
+
+const { companyId } = createCompany(db, modules, { company: SHOP, name: 'Franck Demo', email, password, phone: '673799674' });
+db.run(`UPDATE companies SET legal_form = 'Ets', niu = 'P012345678901K', rccm = 'RC/DLA/2021/A/1187', address = 'Rue Joss, Akwa', city = 'Douala', phone = '+237 673 799 674',
+  momo_number = '673 799 674', om_number = '691 23 45 67', invoice_footer = ? WHERE id = ?`, `${SHOP} · Akwa, Douala · Garantie sur tous nos appareils`, companyId);
+for (const [name, mail, role] of [['Grâce Caissière', 'caisse@teknons.cm', 'cashier'], ['Nadège Gérante', 'gerant@teknons.cm', 'manager'], ['Ibrahim Magasinier', 'stock@teknons.cm', 'storekeeper'], ['Aline Comptable', 'compta@teknons.cm', 'accountant']]) {
+  db.run('INSERT INTO users (company_id, name, email, password_hash, role, created_at) VALUES (?,?,?,?,?,?)', companyId, name, mail, hashPassword(password), role, now());
+}
+
+await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${app.server.address().port}`;
+let cookie = '';
+async function call(method, p, body, keepCookie = true) {
+  const res = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', Cookie: keepCookie ? cookie : '' }, body: body ? JSON.stringify(body) : undefined });
+  const set = res.headers.get('set-cookie'); if (set && keepCookie) cookie = set.split(';')[0];
+  const data = await res.json().catch(() => null);
+  if (res.status >= 300) throw new Error(`${method} ${p} → ${res.status} ${JSON.stringify(data)}`);
+  return data;
+}
+const get = (p) => call('GET', p), post = (p, b) => call('POST', p, b || {}), put = (p, b) => call('PUT', p, b);
+const pub = (m, p, b) => call(m, p, b, false); // the public store: no sign-in
+const login = (mail) => post('/api/auth/login', { email: mail, password });
+
+await login(email);
+const meta = await get('/api/shop/meta');
+const shopStore = meta.stores[0];
+await put(`/api/shop/stores/${shopStore.id}`, { name: `${SHORT} Akwa`, address: 'Rue Joss, Akwa, Douala', phone: '673 799 674' });
+await put('/api/shop/settings', { manager_pin: '2580', points_per_amount: 5000, point_value: 50, min_points_redeem: 100, max_discount_pct: 5,
+  receipt_footer: 'Garantie selon l\'étiquette, sur présentation de ce ticket. Échange sous 7 jours si défaut constaté. WhatsApp : 673 799 674' });
+await put('/api/shop/web/settings', { enabled: true, store_id: shopStore.id, tagline: 'Téléphones, ordinateurs et électronique d\'occasion importés des USA et d\'Europe. Testés, garantis, livrés à Douala.',
+  about: 'Chaque appareil est contrôlé dans notre atelier avant la mise en vente : batterie, écran, caméras, réseau. Vous voyez l\'état réel et la garantie sur chaque fiche.',
+  whatsapp: '237673799674', pickup_address: 'Rue Joss, Akwa (face à la pharmacie du Centre), Douala', city: 'Douala', delivery_fee_city: 1500, delivery_fee_other: 5000, cod: true, hours: 'Lundi à samedi, 8 h 30 – 19 h 30' });
+
+const sup = {};
+for (const [k, name, phone, city] of [['usa', 'TechSource USA (Atlanta)', '+1 404 555 0142', 'Atlanta'], ['eu', 'EuroRefurb (Bruxelles)', '+32 2 555 01 88', 'Bruxelles'], ['local', 'Grossiste Accessoires Akwa', '699 11 22 33', 'Douala']]) {
+  sup[k] = (await post('/api/partners', { kind: 'supplier', name, phone, city })).id;
+}
+const cats = {};
+for (const [k, name, color, pos] of [['tel', 'Smartphones', '#0B8AC9', 1], ['pc', 'Ordinateurs portables', '#1F3A93', 2], ['tab', 'Tablettes', '#7A5AF8', 3], ['tv', 'Télévisions', '#C93636', 4],
+  ['jeu', 'Consoles et jeux', '#1BAF7A', 5], ['audio', 'Audio', '#FF7900', 6], ['watch', 'Montres connectées', '#A66300', 7], ['acc', 'Accessoires', '#5B6476', 8]]) {
+  cats[k] = (await post('/api/shop/categories', { name, color, position: pos })).id;
+}
+
+// [cat, name, price, cost, supplier, qty, web: {brand, condition, origin, warranty, new_price, kind, color, specs, featured, desc}]
+const S = (o) => Object.entries(o);
+const ITEMS = [
+  ['tel', 'iPhone 13 Pro 128 Go – Bleu Alpin', 365000, 290000, 'usa', 2, { brand: 'Apple', condition: 'tres_bon', origin: 'USA', warranty: 6, new_price: 650000, kind: 'phone', color: '#8fa9c4', featured: 1,
+    specs: S({ 'Stockage': '128 Go', 'Batterie': '89 % de capacité', 'Écran': '6,1" Super Retina XDR 120 Hz, sans rayure', 'Réseau': 'Débloqué tout opérateur (MTN, Orange, Camtel)', 'Face ID': 'Fonctionne', 'Inclus': 'Câble USB-C vers Lightning, coque offerte' }),
+    desc: 'Importé des États-Unis, débloqué. Légères traces d\'usage sur le cadre, écran parfait. Testé : réseau, Face ID, caméras, haut-parleurs.' }],
+  ['tel', 'iPhone 12 64 Go – Noir', 215000, 165000, 'usa', 3, { brand: 'Apple', condition: 'bon', origin: 'USA', warranty: 3, new_price: 420000, kind: 'phone', color: '#2b2b2e', cams: 2,
+    specs: S({ 'Stockage': '64 Go', 'Batterie': '84 %', 'Écran': '6,1" OLED, micro-rayures invisibles écran allumé', 'Réseau': 'Débloqué', 'Inclus': 'Câble' }), desc: 'Bon état général, quelques marques au dos. Parfait premier iPhone.' }],
+  ['tel', 'iPhone 11 128 Go – Blanc', 165000, 125000, 'eu', 2, { brand: 'Apple', condition: 'tres_bon', origin: 'Europe (Belgique)', warranty: 3, new_price: 330000, kind: 'phone', color: '#f0efe9', cams: 2,
+    specs: S({ 'Stockage': '128 Go', 'Batterie': '91 %', 'Écran': '6,1" Liquid Retina', 'Réseau': 'Débloqué' }), desc: 'Reconditionné en Belgique, batterie récente.' }],
+  ['tel', 'iPhone XR 64 Go – Rouge', 115000, 85000, 'eu', 1, { brand: 'Apple', condition: 'bon', origin: 'Europe (France)', warranty: 3, new_price: 250000, kind: 'phone', color: '#c8102e', cams: 1,
+    specs: S({ 'Stockage': '64 Go', 'Batterie': '82 %', 'Réseau': 'Débloqué' }), desc: 'Dernier exemplaire en rouge.' }],
+  ['tel', 'Samsung Galaxy S22 Ultra 256 Go – Noir', 395000, 315000, 'usa', 1, { brand: 'Samsung', condition: 'comme_neuf', origin: 'USA', warranty: 6, new_price: 720000, kind: 'phone', color: '#1f2226', featured: 1,
+    specs: S({ 'Stockage': '256 Go / 12 Go RAM', 'Écran': '6,8" Dynamic AMOLED 120 Hz', 'Stylet': 'S Pen inclus', 'Double SIM': 'Oui (SIM + eSIM)', 'Réseau': 'Débloqué' }), desc: 'Comme neuf, aucune trace. Version US débloquée.' }],
+  ['tel', 'Samsung Galaxy S21 128 Go – Violet', 185000, 140000, 'eu', 2, { brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (Allemagne)', warranty: 3, new_price: 380000, kind: 'phone', color: '#a99bc9',
+    specs: S({ 'Stockage': '128 Go / 8 Go RAM', 'Écran': '6,2" AMOLED 120 Hz', 'Double SIM': 'Oui' }), desc: 'Version européenne double SIM.' }],
+  ['tel', 'Samsung Galaxy A54 128 Go – Lime', 145000, 112000, 'eu', 3, { brand: 'Samsung', condition: 'comme_neuf', origin: 'Europe (France)', warranty: 6, new_price: 230000, kind: 'phone', color: '#d4e9a6',
+    specs: S({ 'Stockage': '128 Go / 8 Go RAM', 'Batterie': '5 000 mAh', 'Double SIM': 'Oui' }), desc: 'Quasi neuf, sous garantie.' }],
+  ['tel', 'Google Pixel 7 128 Go – Neige', 175000, 132000, 'usa', 1, { brand: 'Google', condition: 'tres_bon', origin: 'USA', warranty: 3, new_price: 360000, kind: 'phone', color: '#e9e8e3', cams: 2,
+    specs: S({ 'Stockage': '128 Go', 'Appareil photo': '50 MP, le meilleur en basse lumière', 'Réseau': 'Débloqué' }), desc: 'Pour les amateurs de photo.' }],
+  ['pc', 'MacBook Air M1 13" 8 Go / 256 Go – Gris sidéral', 385000, 305000, 'usa', 2, { brand: 'Apple', condition: 'tres_bon', origin: 'USA', warranty: 6, new_price: 700000, kind: 'laptop', color: '#9a9ca1', featured: 1,
+    specs: S({ 'Processeur': 'Apple M1', 'Mémoire': '8 Go', 'Stockage': '256 Go SSD', 'Batterie': '93 %, 15 h d\'autonomie', 'Clavier': 'QWERTY US (autocollants AZERTY offerts)' }), desc: 'Silencieux, rapide, autonomie d\'une journée.' }],
+  ['pc', 'MacBook Pro 2019 13" i5 / 8 Go / 256 Go', 295000, 230000, 'usa', 1, { brand: 'Apple', condition: 'bon', origin: 'USA', warranty: 3, new_price: 650000, kind: 'laptop', color: '#b9bbbf',
+    specs: S({ 'Processeur': 'Intel Core i5 quadricœur', 'Mémoire': '8 Go', 'Stockage': '256 Go SSD', 'Touch Bar': 'Oui' }), desc: 'Quelques marques sur la coque.' }],
+  ['pc', 'HP EliteBook 840 G6 i5 / 16 Go / 512 Go', 205000, 150000, 'eu', 4, { brand: 'HP', condition: 'tres_bon', origin: 'Europe (Pays-Bas)', warranty: 6, new_price: 520000, kind: 'laptop', color: '#c4c7cc', featured: 1,
+    specs: S({ 'Processeur': 'Intel Core i5 8e génération', 'Mémoire': '16 Go', 'Stockage': '512 Go SSD', 'Écran': '14" Full HD', 'Système': 'Windows 11 Pro', 'Clavier': 'AZERTY rétroéclairé' }), desc: 'Le portable pro par excellence, idéal bureau et étudiants.' }],
+  ['pc', 'Dell Latitude 7490 i7 / 16 Go / 256 Go', 195000, 142000, 'usa', 3, { brand: 'Dell', condition: 'bon', origin: 'USA', warranty: 3, new_price: 480000, kind: 'laptop', color: '#3a3d42', dark: true,
+    specs: S({ 'Processeur': 'Intel Core i7 8e génération', 'Mémoire': '16 Go', 'Stockage': '256 Go SSD', 'Écran': '14" Full HD', 'Système': 'Windows 11 Pro' }), desc: 'Robuste, batterie neuve installée.' }],
+  ['pc', 'Lenovo ThinkPad T480 i5 / 8 Go / 256 Go', 155000, 110000, 'eu', 3, { brand: 'Lenovo', condition: 'tres_bon', origin: 'Europe (Allemagne)', warranty: 3, new_price: 400000, kind: 'laptop', color: '#26282b', dark: true,
+    specs: S({ 'Processeur': 'Intel Core i5 8e génération', 'Mémoire': '8 Go', 'Stockage': '256 Go SSD', 'Batterie': 'Double batterie' }), desc: 'Increvable, double batterie pour les coupures.' }],
+  ['pc', 'HP ProBook 450 G7 i3 / 8 Go / 256 Go', 135000, 98000, 'eu', 2, { brand: 'HP', condition: 'bon', origin: 'Europe (France)', warranty: 3, new_price: 330000, kind: 'laptop', color: '#a7abb1',
+    specs: S({ 'Processeur': 'Intel Core i3 10e génération', 'Écran': '15,6" avec pavé numérique', 'Système': 'Windows 11' }), desc: 'Grand écran à petit prix.' }],
+  ['tab', 'iPad 9e génération 64 Go Wi-Fi', 155000, 118000, 'usa', 2, { brand: 'Apple', condition: 'comme_neuf', origin: 'USA', warranty: 6, new_price: 270000, kind: 'tablet', color: '#9a9ca1',
+    specs: S({ 'Stockage': '64 Go', 'Écran': '10,2" Retina', 'Connexion': 'Wi-Fi' }), desc: 'Parfait pour les enfants et l\'école.' }],
+  ['tab', 'Samsung Galaxy Tab A8 32 Go 4G', 95000, 70000, 'eu', 2, { brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (Espagne)', warranty: 3, new_price: 180000, kind: 'tablet', color: '#55585e',
+    specs: S({ 'Stockage': '32 Go + microSD', 'Écran': '10,5"', 'Connexion': '4G + Wi-Fi, appels possibles' }), desc: 'Avec carte SIM : internet partout.' }],
+  ['tv', 'Samsung Smart TV 55" 4K Crystal UHD', 245000, 185000, 'eu', 2, { brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (Belgique)', warranty: 6, new_price: 450000, kind: 'tv', color: '#2a2c30', featured: 1,
+    specs: S({ 'Taille': '55" (139 cm)', 'Résolution': '4K UHD', 'Smart TV': 'Netflix, YouTube, Canal+', 'Inclus': 'Télécommande, pied, câble' }), desc: 'Image impeccable, livrée et installée à Douala.' }],
+  ['tv', 'LG Smart TV 43" Full HD', 135000, 98000, 'eu', 2, { brand: 'LG', condition: 'bon', origin: 'Europe (France)', warranty: 3, new_price: 260000, kind: 'tv', color: '#3a3d42',
+    specs: S({ 'Taille': '43" (109 cm)', 'Résolution': 'Full HD', 'Smart TV': 'webOS, YouTube, Netflix' }), desc: 'Petite trace sur le cadre, invisible de face.' }],
+  ['jeu', 'PlayStation 5 Standard 825 Go + 1 manette', 335000, 270000, 'usa', 1, { brand: 'Sony', condition: 'tres_bon', origin: 'USA', warranty: 6, new_price: 520000, kind: 'console', color: '#f2f2f2', accent: '#111318', featured: 1,
+    specs: S({ 'Version': 'Avec lecteur disque', 'Stockage': '825 Go', 'Inclus': 'Manette DualSense, câbles' }), desc: 'Testée avec 3 jeux, ventilation nettoyée.' }],
+  ['jeu', 'PlayStation 4 Pro 1 To + 2 manettes', 185000, 140000, 'eu', 2, { brand: 'Sony', condition: 'bon', origin: 'Europe (Italie)', warranty: 3, new_price: 330000, kind: 'console', color: '#1b1c20', accent: '#2c2e33',
+    specs: S({ 'Stockage': '1 To', 'Inclus': '2 manettes, FIFA 23' }), desc: 'Livrée avec FIFA 23.' }],
+  ['jeu', 'Nintendo Switch OLED – Blanc', 215000, 165000, 'usa', 1, { brand: 'Nintendo', condition: 'comme_neuf', origin: 'USA', warranty: 6, new_price: 330000, kind: 'console', color: '#f4f4f4', accent: '#e60012',
+    specs: S({ 'Écran': '7" OLED', 'Stockage': '64 Go' }), desc: 'Comme neuve, en boîte.' }],
+  ['audio', 'AirPods Pro (2e génération)', 115000, 85000, 'usa', 3, { brand: 'Apple', condition: 'comme_neuf', origin: 'USA', warranty: 3, new_price: 180000, kind: 'earbuds', color: '#f7f7f5',
+    specs: S({ 'Réduction de bruit': 'Active', 'Boîtier': 'MagSafe' }), desc: 'Embouts neufs fournis.' }],
+  ['audio', 'Casque Bose QuietComfort 45', 125000, 92000, 'usa', 1, { brand: 'Bose', condition: 'tres_bon', origin: 'USA', warranty: 3, new_price: 230000, kind: 'headphones', color: '#2b2d31',
+    specs: S({ 'Réduction de bruit': 'Active', 'Autonomie': '24 h' }), desc: 'Coussinets neufs.' }],
+  ['audio', 'Enceinte JBL Charge 5', 75000, 54000, 'eu', 3, { brand: 'JBL', condition: 'tres_bon', origin: 'Europe (Pays-Bas)', warranty: 3, new_price: 140000, kind: 'speaker', color: '#1f4fa3',
+    specs: S({ 'Autonomie': '20 h', 'Étanche': 'IP67', 'Powerbank': 'Recharge votre téléphone' }), desc: 'Le son qui tient toute la soirée.' }],
+  ['watch', 'Apple Watch Series 7 45 mm GPS', 135000, 98000, 'usa', 2, { brand: 'Apple', condition: 'tres_bon', origin: 'USA', warranty: 3, new_price: 260000, kind: 'watch', color: '#3b3e44',
+    specs: S({ 'Taille': '45 mm', 'Batterie': '92 %', 'Bracelet': 'Sport, neuf' }), desc: 'Bracelet neuf offert.' }],
+  ['watch', 'Samsung Galaxy Watch 5 44 mm', 85000, 62000, 'eu', 2, { brand: 'Samsung', condition: 'tres_bon', origin: 'Europe (France)', warranty: 3, new_price: 180000, kind: 'watch', color: '#56595f',
+    specs: S({ 'Taille': '44 mm', 'Fonctions': 'Cardio, sommeil, SpO2' }), desc: '' }],
+  ['acc', 'Chargeur rapide USB-C 20 W', 8000, 3500, 'local', 25, { brand: 'Générique', condition: 'neuf', origin: '', warranty: 1, new_price: 0, kind: 'charger', color: '#f5f5f5', specs: S({ 'Puissance': '20 W' }), desc: 'Compatible iPhone et Android.' }],
+  ['acc', 'Coque silicone iPhone (tous modèles)', 5000, 1800, 'local', 40, { brand: 'Générique', condition: 'neuf', origin: '', warranty: 0, kind: 'charger', color: '#2a6fdb', specs: S({}), desc: 'Précisez le modèle à la commande.' }],
+  ['acc', 'Verre trempé (pose offerte)', 3000, 800, 'local', 60, { brand: 'Générique', condition: 'neuf', origin: '', warranty: 0, kind: 'charger', color: '#d7e6f5', specs: S({}), desc: 'Posé gratuitement en boutique.' }],
+];
+const items = [];
+for (const [c, name, price, cost, s, qty, w] of ITEMS) {
+  const it = await post('/api/shop/items', { name, category_id: cats[c], retail_price: price, purchase_price: cost, supplier_id: sup[s], generate_barcode: true, min_stock: c === 'acc' ? 10 : 1, reorder_qty: c === 'acc' ? 30 : 2, quick: c === 'acc' ? 1 : 0, unit: 'u' });
+  await put(`/api/shop/web/items/${it.id}`, { published: true, featured: !!w.featured, brand: w.brand, condition: w.condition, origin: w.origin, warranty_months: w.warranty, new_price: w.new_price || 0,
+    description: w.desc, specs: w.specs, photos: photosFor(w.kind, w.color, w) });
+  items.push({ ...it, price, cost, qty, s, c });
+}
+// Stock arrives through supplier orders (creates the supplier bills in Compta)
+const bySup = {};
+for (const it of items) (bySup[it.s] ||= []).push(it);
+for (const list of Object.values(bySup)) {
+  const po = await post('/api/shop/purchase-orders', { supplier_id: sup[list[0].s], store_id: shopStore.id, send: true, lines: list.map((it) => ({ product_id: it.id, qty: it.qty + 2, unit_cost: it.cost })) });
+  await post(`/api/shop/purchase-orders/${po.id}/receive`, { supplier_ref: `INV-${po.number.slice(-4)}`, lines: po.lines.map((l) => ({ line_id: l.id, qty: l.qty })) });
+}
+
+// Loyal customers
+const custs = [];
+for (const [name, phone] of [['Jean-Paul Mbarga', '699223344'], ['Aïcha Bello', '655667788'], ['Christelle Ekambi', '690456123'], ['Cabinet Ndoumbè & Associés', '677112233'], ['Patrick Fotso', '696112244']]) {
+  custs.push(await post('/api/shop/customers', { name, phone }));
+}
+
+// Two weeks at the till: a few high-value sales a day, then the extra units sold
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const reg = (await get('/api/shop/meta')).registers.find((r) => r.store_id === shopStore.id);
+const big = () => items.filter((i) => i.c !== 'acc');
+const acc = items.filter((i) => i.c === 'acc');
+const sold = {};
+const methods = ['cash', 'cash', 'mtn_momo', 'mtn_momo', 'orange_money', 'card'];
+for (let day = 13; day >= 0; day--) {
+  const date = new Date(Date.now() - day * 864e5).toISOString().slice(0, 10);
+  if (new Date(date).getUTCDay() === 0) continue; // closed on Sunday
+  await login(day % 2 ? 'caisse@teknons.cm' : email);
+  const sess = await post('/api/shop/sessions', { register_id: reg.id, opening_float: 50000 });
+  const ids = [];
+  for (let k = rnd(day === 0 ? 5 : 3, day === 0 ? 7 : 7); k > 0; k--) {
+    const lines = [];
+    if (Math.random() < 0.55) { // one device, extra units only (each listed article keeps its stock)
+      const it = pick(big().filter((i) => (sold[i.id] || 0) < 2));
+      if (it) { lines.push({ product_id: it.id, qty: 1 }); sold[it.id] = (sold[it.id] || 0) + 1; }
+    }
+    for (const a of acc) if (Math.random() < 0.15) lines.push({ product_id: a.id, qty: 1 });
+    if (!lines.length) continue;
+    const total = lines.reduce((t, l) => t + l.qty * items.find((i) => i.id === l.product_id).price, 0);
+    const m = pick(methods); const cu = Math.random() < 0.4 ? pick(custs) : null;
+    try {
+      const done = await post('/api/shop/sales', { session_id: sess.id, customer_id: cu?.partner_id, lines, payments: m === 'cash' ? [{ method: 'cash', amount: Math.ceil(total / 5000) * 5000 }] : [{ method: m, amount: total, reference: m === 'card' ? '' : `MP${rnd(10000000, 99999999)}` }] });
+      ids.push(done.id);
+    } catch (e) { /* skip */ }
+  }
+  for (const id of ids) {
+    const t = `${date}T${String(rnd(8, 18)).padStart(2, '0')}:${String(rnd(0, 59)).padStart(2, '0')}:${String(rnd(0, 59)).padStart(2, '0')}.000Z`;
+    db.run('UPDATE shop_sales SET created_at = ? WHERE id = ?', t, id); db.run('UPDATE shop_customer_moves SET at = ? WHERE sale_id = ?', t, id);
+  }
+  if (day === 0) continue; // today's till is still open
+  const sum = await get(`/api/shop/sessions/${sess.id}`);
+  const expected = sum.summary?.cash?.expected ?? sum.cash?.expected ?? 0;
+  const closed = await post(`/api/shop/sessions/${sess.id}/close`, { counted_cash: expected });
+  db.run('UPDATE shop_sessions SET opened_at = ?, closed_at = ? WHERE id = ?', `${date}T07:30:00.000Z`, `${date}T18:45:00.000Z`, sess.id);
+  if (closed?.session?.entry_id) db.run('UPDATE journal_entries SET date = ? WHERE id = ?', date, closed.session.entry_id);
+}
+
+// Online orders, placed through the public store exactly as a customer would
+await login(email);
+const store = await pub('GET', '/api/store/info');
+const byName = (s) => store.items.find((i) => i.name.startsWith(s));
+const orders = [
+  ['Serge Nkoulou', '677889900', 'city', 'Bonamoussadi, carrefour Kotto, immeuble bleu', 'mtn_momo', ['HP EliteBook'], 'delivered', 9],
+  ['Marie-Claire Essomba', '691234567', 'pickup', '', 'cod', ['iPhone 11', 'Coque'], 'delivered', 6],
+  ['Ets Kamga Services', '699887766', 'city', 'Bali, rue Gallieni, 2e étage', 'orange_money', ['Dell Latitude', 'Dell Latitude'], 'delivered', 4],
+  ['Rodrigue Tchinda', '650112233', 'other', 'Yaoundé, Bastos, près de l\'ambassade', 'mtn_momo', ['iPad 9'], 'delivered', 3],
+  ['Linda Ngo Bassa', '656778899', 'city', 'Makepe, BEAC', 'cod', ['Samsung Galaxy A54'], 'cancelled', 2],
+  ['Hervé Mballa', '678554433', 'city', 'Logbessou, après le marché', 'mtn_momo', ['Samsung Smart TV 55'], 'shipped', 1],
+  ['Sandrine Owona', '697001122', 'pickup', '', 'cod', ['AirPods Pro', 'Chargeur rapide'], 'confirmed', 0],
+  ['Boris Ekotto', '670998877', 'city', 'Deido, rue des écoles', 'orange_money', ['MacBook Air M1'], 'new', 0],
+  ['Fatima Abdou', '655443322', 'city', 'Bonapriso, rue Njo-Njo', 'cod', ['iPhone 13 Pro', 'Verre trempé'], 'new', 0],
+];
+for (const [name, phone, delivery, address, pay, names, status, daysAgo] of orders) {
+  const counts = {}; for (const n of names) { const it = byName(n); counts[it.id] = (counts[it.id] || 0) + 1; }
+  const o = await pub('POST', '/api/store/orders', { name, phone, delivery, address, city: delivery === 'other' ? 'Yaoundé' : 'Douala', payment_method: pay, lines: Object.entries(counts).map(([product_id, qty]) => ({ product_id: Number(product_id), qty })) });
+  if (pay !== 'cod' && status !== 'cancelled') {
+    await pub('POST', `/api/store/orders/${o.token}/pay`, { provider: pay, phone });
+    db.run("UPDATE shop_web_orders SET momo_at = ? WHERE token = ?", new Date(Date.now() - 60000).toISOString(), o.token);
+    await new Promise((r) => setTimeout(r, 5200));
+    await pub('GET', `/api/store/orders/${o.token}/pay`);
+  }
+  const row = db.get('SELECT id FROM shop_web_orders WHERE token = ?', o.token);
+  const steps = { new: [], confirmed: ['confirmed'], shipped: ['confirmed', 'shipped'], delivered: ['confirmed', 'shipped', 'delivered'], cancelled: ['cancelled'] }[status];
+  for (const st of steps) await post(`/api/shop/web/orders/${row.id}/status`, { status: st, payment_method: 'cash' });
+  if (daysAgo) {
+    const t = new Date(Date.now() - daysAgo * 864e5 - rnd(1, 6) * 3600e3).toISOString();
+    db.run('UPDATE shop_web_orders SET created_at = ?, updated_at = ? WHERE id = ?', t, t, row.id);
+    const sid = db.get('SELECT sale_id FROM shop_web_orders WHERE id = ?', row.id).sale_id;
+    if (sid) db.run('UPDATE shop_sales SET created_at = ? WHERE id = ?', new Date(Date.parse(t) + 20 * 3600e3).toISOString(), sid);
+  } else {
+    const t = new Date(Date.now() - rnd(1, 5) * 3600e3).toISOString();
+    db.run('UPDATE shop_web_orders SET created_at = ?, updated_at = ? WHERE id = ?', t, t, row.id);
+  }
+}
+db.run("UPDATE alerts SET read = 1 WHERE company_id = ? AND created_at < ?", companyId, new Date(Date.now() - 864e5).toISOString());
+
+const stats = db.get("SELECT COUNT(*) n, SUM(total) v FROM shop_sales WHERE company_id = ? AND status = 'completed' AND kind = 'sale'", companyId);
+console.log(`Demo electronics shop "${SHOP}": ${items.length} articles · ${stats.n} sales · ${stats.v} FCFA · ${orders.length} online orders`);
+app.server.closeAllConnections?.();
+app.server.close();
+process.exit(0);

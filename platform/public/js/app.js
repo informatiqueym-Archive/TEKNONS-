@@ -5,6 +5,8 @@ import * as core from './core-pages.js';
 import * as acc from './accounting.js';
 import * as shop from './shop.js';
 import * as pos from './pos.js';
+import * as eshop from './eshop.js';
+import * as storefront from './storefront.js';
 
 const root = document.getElementById('root');
 
@@ -41,7 +43,7 @@ function buildRoutes() {
   routes = [];
   if (main === 'shop') routes.push(['/', shop.dashboard, true]);
   else routes.push(['/', acc.dashboard, true]);
-  if (hasMod('shop')) routes.push(...shop.routes, ...pos.routes);
+  if (hasMod('shop')) routes.push(...shop.routes, ...pos.routes, ...eshop.routes);
   routes.push(...accRoutes, ...coreRoutes);
 }
 
@@ -65,7 +67,7 @@ function nav() {
   const sales = canAny('sales', 'accounting', 'read');
   const buy = canAny('purchases', 'accounting', 'read');
   const isShop = state.me.main === 'shop';
-  const shopNav = hasMod('shop') ? shop.nav(item) : '';
+  const shopNav = hasMod('shop') ? shop.nav(item) + eshop.nav(item) : '';
   const accNav = `
   ${isShop ? `<h6>${L('Comptabilité', 'Accounting')}</h6>${item('/compta', 'chart', 'Tableau de bord compta', 'Accounting dashboard', canAny('reports', 'accounting'))}` : `<h6>${L('Ventes', 'Sales')}</h6>`}
   ${item('/documents/quote', 'quote', 'Devis', 'Quotes', sales && !isShop)}
@@ -229,6 +231,7 @@ export async function refreshBadge() {
 
 // ---- Boot ----
 async function boot() {
+  if (isStore()) { storeMode = true; storefront.mount(root); return; }
   try { state.lang = localStorage.getItem('tk:lang') || 'fr'; } catch {}
   document.documentElement.lang = state.lang;
   let me = null;
@@ -258,6 +261,13 @@ async function start() {
   flush();
 }
 
-window.addEventListener('hashchange', render);
+// The public online store (/boutique or #boutique) needs no sign-in and has its own look.
+const isStore = () => location.hash.startsWith('#boutique') || (location.pathname.replace(/\/+$/, '') === '/boutique' && !location.hash.startsWith('#/'));
+let storeMode = false;
+window.addEventListener('hashchange', () => {
+  if (isStore()) { if (storeMode && storefront.mounted()) storefront.route(); else { storeMode = true; storefront.mount(root); } return; }
+  if (storeMode) { storeMode = false; storefront.unmount(); document.documentElement.style.background = ''; boot(); return; }
+  render();
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 boot();
