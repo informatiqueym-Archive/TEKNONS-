@@ -16,6 +16,9 @@ test('online store: order reserves stock, Mobile Money, delivery becomes a till 
     const pub = async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, data: await r.json() }; };
     assert.equal(ok(await pub('GET', '/api/store/info')).items.length, 0);
     ok(await api.put(`/api/shop/web/items/${item.id}`, { published: true, condition: 'occasion', grade: 'bon', defects: ['battery_weak', 'no_box'], origin: 'USA', warranty_months: 3, specs: [['Batterie', '88 %']] }));
+    // no merchant number yet: Mobile Money is not offered
+    assert.equal(ok(await pub('GET', '/api/store/info')).shop.momo.mtn_momo, false);
+    ok(await api.put('/api/shop/web/settings', { mtn_merchant: '650 11 22 33', merchant_name: 'Boutique Test' }));
     const info = ok(await pub('GET', '/api/store/info'));
     assert.equal(info.items[0].available, 1);
     assert.deepEqual(info.items[0].defects, ['battery_weak', 'no_box']); assert.equal(info.items[0].grade, 'bon');
@@ -27,10 +30,15 @@ test('online store: order reserves stock, Mobile Money, delivery becomes a till 
     assert.equal((await pub('POST', '/api/store/orders', { name: 'Autre', phone: '699112233', delivery: 'pickup', payment_method: 'cod', lines: [{ product_id: item.id, qty: 1 }] })).status, 409);
     const cat = ok(await api.get(`/api/shop/catalog?store_id=${store}`));
     assert.equal(cat.items.find((i) => i.product_id === item.id).qty, 0);
-    // Mobile Money prompt (simulation confirms after 5 s)
-    assert.equal(ok(await pub('POST', `/api/store/orders/${order.token}/pay`, {})).payment_status, 'pending');
-    await new Promise((r) => setTimeout(r, 5200));
-    assert.equal(ok(await pub('GET', `/api/store/orders/${order.token}/pay`)).payment_status, 'paid');
+    // Mobile Money to the shop's merchant number: the customer gives the transaction ID, the shop confirms
+    assert.equal(order.manual.mtn_momo, '650 11 22 33');
+    assert.equal((await pub('POST', `/api/store/orders/${order.token}/pay`, {})).status, 409);
+    assert.equal((await pub('POST', `/api/store/orders/${order.token}/declare`, { tx: '12' })).status, 400);
+    const dec = ok(await pub('POST', `/api/store/orders/${order.token}/declare`, { tx: 'MP 2612 25 1234', phone: '677112233' }));
+    assert.equal(dec.payment_status, 'pending'); assert.equal(dec.momo_tx, 'MP2612251234');
+    const oid = ok(await api.get('/api/shop/web/orders?status=open')).rows[0].id;
+    assert.equal(ok(await api.post(`/api/shop/web/orders/${oid}/payment`, { received: true })).payment_status, 'paid');
+    assert.equal(ok(await pub('GET', `/api/store/orders/${order.token}`)).payment_status, 'paid');
     const list = ok(await api.get('/api/shop/web/orders?status=open'));
     const id = list.rows[0].id;
     for (const s of ['confirmed', 'shipped', 'delivered']) ok(await api.post(`/api/shop/web/orders/${id}/status`, { status: s }));

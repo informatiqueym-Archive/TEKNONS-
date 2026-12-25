@@ -32,7 +32,7 @@ const ICON = {
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1-4.4-4.3 6.1-.9z',
   bolt: 'M13 2 4 14h7l-1 8 9-12h-7z', tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01', chat: 'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z',
   filter: 'M3 5h18l-7 8v6l-4 2v-8z', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', refresh: 'M20 11a8 8 0 0 0-14.9-3M4 5v3h3M4 13a8 8 0 0 0 14.9 3M20 19v-3h-3',
-  logout: 'M15 4h4v16h-4M10 17l5-5-5-5M15 12H3',
+  logout: 'M15 4h4v16h-4M10 17l5-5-5-5M15 12H3', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   c_phone: 'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2', c_laptop: 'M5 5h14v10H5zM2 19h20l-2-4H4z',
   c_desktop: 'M3 4h13v10H3zM7 18h5M9.5 14v4M18 4h3v16h-3zM19.5 8h.01', c_tablet: 'M5 2h14v20H5zM11 18h2', c_tv: 'M2 5h20v12H2zM8 21h8M12 17v4',
   c_monitor: 'M3 4h18v12H3zM12 16v4M8 20h8', c_printer: 'M6 9V3h12v6M6 17H4v-7h16v7h-2M7 14h10v7H7z', c_projector: 'M2 8h20v9H2zM15.5 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 11h4M6 17v2M18 17v2',
@@ -170,6 +170,7 @@ const CSS = `
 .mk-sum{background:#fff;border-radius:var(--r);padding:16px;position:sticky;top:90px}.mk-sum .r2{display:flex;justify-content:space-between;padding:4px 0;gap:10px}.mk-sum .tot{font-size:21px;font-weight:800;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
 .mk-days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.mk-days button{flex:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;min-width:78px;text-align:center;line-height:1.2}
 .mk-days button b{display:block;font-size:15px}.mk-days button small{color:var(--mut);font-size:12px}.mk-days button.on{border-color:var(--pa);background:var(--p2);box-shadow:inset 0 0 0 1px var(--p)}
+.mk-paysteps{margin:0 0 12px;padding-left:20px;display:grid;gap:8px}.mk-paysteps b{font-size:16px}.mk-copy{cursor:pointer;display:inline-flex;gap:4px;align-items:center;background:var(--p2);border-radius:8px;padding:1px 8px}.mk-copy svg{width:14px;height:14px}
 .mk-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0}.mk-steps div{text-align:center;font-size:13px;font-weight:600;color:var(--mut)}.mk-steps i{display:block;height:6px;border-radius:99px;background:#dde3ea;margin-bottom:6px}
 .mk-steps .on{color:var(--ink)}.mk-steps .on i{background:var(--p)}
 .mk-note{background:#fff8e6;border:1px solid #f3dca2;border-radius:12px;padding:10px 12px;font-size:14px;color:#6b4d00}
@@ -700,8 +701,8 @@ function cartPage() {
         <div class="mk-days">${days.map((d, i) => `<button type="button" data-d="${i}" class="${i ? '' : 'on'}"><b>${esc(d.label)}</b><small>${esc(d.sub)}</small></button>`).join('')}</div>
         <label>${T('Heure', 'Time')}<select name="wanted_time" id="mk-time"></select></label>
         <h3 style="margin:6px 0 0">${T('Paiement', 'Payment')}</h3><div class="mk-opts">
-          ${s.momo.mtn_momo ? `<label class="mk-opt"><input type="radio" name="payment_method" value="mtn_momo" checked><span><b>MTN Mobile Money</b><small>${T('Vous confirmez avec votre code secret', 'You confirm with your PIN')}</small></span></label>` : ''}
-          ${s.momo.orange_money ? `<label class="mk-opt"><input type="radio" name="payment_method" value="orange_money" ${s.momo.mtn_momo ? '' : 'checked'}><span><b>Orange Money</b><small>${T('Vous confirmez avec votre code secret', 'You confirm with your PIN')}</small></span></label>` : ''}
+          ${s.momo.mtn_momo ? `<label class="mk-opt"><input type="radio" name="payment_method" value="mtn_momo" checked><span><b>MTN Mobile Money</b><small>${s.momo.manual ? T('Vous payez le numéro marchand de la boutique depuis votre téléphone', 'You pay the shop\'s merchant number from your phone') : T('Vous confirmez avec votre code secret', 'You confirm with your PIN')}</small></span></label>` : ''}
+          ${s.momo.orange_money ? `<label class="mk-opt"><input type="radio" name="payment_method" value="orange_money" ${s.momo.mtn_momo ? '' : 'checked'}><span><b>Orange Money</b><small>${s.momo.manual ? T('Vous payez le numéro marchand de la boutique depuis votre téléphone', 'You pay the shop\'s merchant number from your phone') : T('Vous confirmez avec votre code secret', 'You confirm with your PIN')}</small></span></label>` : ''}
           ${s.cod ? `<label class="mk-opt"><input type="radio" name="payment_method" value="cod" ${s.momo.mtn_momo || s.momo.orange_money ? '' : 'checked'}><span><b>${T('Payer à la livraison ou au retrait', 'Pay on delivery or pickup')}</b><small>${T('En espèces ou Mobile Money, à la réception', 'Cash or Mobile Money, on receipt')}</small></span></label>` : ''}</div>
         <label>${T('Message pour la boutique (facultatif)', 'Message for the shop (optional)')}<textarea name="note" rows="2"></textarea></label>
         <p class="mk-err" id="mk-err" hidden></p></form></div>
@@ -736,7 +737,7 @@ function cartPage() {
       <form id="mk-pc" style="display:grid;grid-template-columns:1fr auto;margin:10px 0 0;gap:8px"><input name="code" placeholder="${T('Code promo', 'Promo code')}" value="${esc(promo?.code || '')}" style="text-transform:uppercase;border:1px solid #d1d5db;border-radius:10px;padding:9px 12px;font:inherit"><button class="mk-btn sm line">${promo ? T('Retirer', 'Remove') : T('Appliquer', 'Apply')}</button></form>
       <p class="mk-err" id="mk-pcerr" hidden style="margin:6px 0 0;font-size:13px"></p>
       <button class="mk-btn o full" id="mk-go" style="margin-top:12px;height:52px;font-size:16px">${pm === 'cod' ? T('Valider ma commande', 'Place my order') : T('Commander et payer', 'Order and pay')} · ${money(st - disc + fee)}</button>
-      <p style="font-size:13px;color:var(--mut);margin:10px 0 0">${pm === 'cod' ? T('Vous payez à la réception. La boutique vous appelle pour confirmer.', 'You pay on receipt. The shop calls you to confirm.') : T('Après validation, vous recevez la demande de paiement sur votre téléphone.', 'After you confirm, you get the payment request on your phone.')} ${T('Les articles sont réservés pour vous dès la commande.', 'Items are reserved for you as soon as you order.')}</p>`;
+      <p style="font-size:13px;color:var(--mut);margin:10px 0 0">${pm === 'cod' ? T('Vous payez à la réception. La boutique vous appelle pour confirmer.', 'You pay on receipt. The shop calls you to confirm.') : (s.momo.manual ? T('Après validation, vous voyez le numéro marchand et le montant à payer depuis votre téléphone.', 'After you confirm, you see the merchant number and the amount to pay from your phone.') : T('Après validation, vous recevez la demande de paiement sur votre téléphone.', 'After you confirm, you get the payment request on your phone.'))} ${T('Les articles sont réservés pour vous dès la commande.', 'Items are reserved for you as soon as you order.')}</p>`;
     root.querySelector('#mk-go').onclick = submit;
     root.querySelector('#mk-pc').onsubmit = async (e) => {
       e.preventDefault(); const er = root.querySelector('#mk-pcerr'); er.hidden = true;
@@ -773,8 +774,22 @@ async function orderPage(token) {
   try { o = await call('GET', `/api/store/orders/${encodeURIComponent(token)}`); } catch (e) { root.innerHTML = shell(`<div class="mk-empty"><b>${esc(e.message)}</b></div>`); wireShell(); return; }
   const idx = STEPS.findIndex(([k]) => k === o.status); const momo = o.payment_method !== 'cod';
   const provider = o.payment_method === 'orange_money' ? 'Orange Money' : 'MTN MoMo';
+  const manualNo = momo && o.manual?.[o.payment_method];
+  const ussd = o.payment_method === 'orange_money' ? '#150#' : '*126#';
+  const manualBox = () => `<div class="mk-panel" style="margin-bottom:12px"><h3 style="margin:0 0 8px">${T('Payer avec', 'Pay with')} ${provider}</h3>
+    ${o.payment_status === 'pending' ? `<div style="background:#fff7e6;border-radius:12px;padding:12px 14px;color:#7c4a03;line-height:1.5"><b style="font-size:16px">${ic('clock')} ${T('Paiement envoyé, en vérification', 'Payment sent, being checked')}</b><br>${T(`Transaction ${esc(o.momo_tx)}. La boutique vérifie son compte ${provider} et confirme votre commande, en général en quelques minutes pendant les heures d'ouverture.`, `Transaction ${esc(o.momo_tx)}. The shop checks its ${provider} account and confirms your order, usually within minutes during opening hours.`)}</div>`
+      : `${o.payment_status === 'failed' ? `<p class="mk-err">${T('La boutique n\'a pas trouvé ce paiement. Vérifiez l\'ID de la transaction ou écrivez-nous sur WhatsApp.', 'The shop could not find this payment. Check the transaction ID or message us on WhatsApp.')}</p>` : ''}
+      <ol class="mk-paysteps">
+        <li>${T(`Composez <b>${ussd}</b> ou ouvrez l'application ${provider}, puis choisissez le paiement marchand (ou le transfert).`, `Dial <b>${ussd}</b> or open the ${provider} app, then choose merchant payment (or transfer).`)}</li>
+        <li>${T('Numéro marchand', 'Merchant number')} : <b class="mk-copy" data-copy="${esc(manualNo.replace(/\s/g, ''))}">${esc(manualNo)} ${ic('copy')}</b>${o.manual.name ? `<br><small>${T('Le nom affiché doit être', 'The name shown must be')} <b>${esc(o.manual.name)}</b></small>` : ''}</li>
+        <li>${T('Montant', 'Amount')} : <b class="mk-copy" data-copy="${o.total}">${money(o.total)} ${ic('copy')}</b></li>
+        <li>${T('Confirmez avec votre code secret. Vous recevez un SMS avec l\'ID de la transaction : écrivez-le ci-dessous.', 'Confirm with your PIN. You get an SMS with the transaction ID: type it below.')}</li></ol>
+      <form class="mk-form" id="mk-df"><label>${T('ID de la transaction (dans le SMS)', 'Transaction ID (in the SMS)')}<input name="tx" required minlength="5" autocomplete="off" placeholder="${o.payment_method === 'orange_money' ? 'MP261225.1234.A12345' : '1234567890'}"></label>
+        <label>${T('Numéro qui a payé', 'Number that paid')}<input name="phone" type="tel" inputmode="tel" value="${esc(o.phone.replace(/^237/, ''))}"></label>
+        <button class="mk-btn o full">${T('J\'ai payé', 'I have paid')} · ${money(o.total)}</button></form>`}</div>`;
   const payBox = !momo ? `<div class="mk-panel" style="margin-bottom:12px"><h3 style="margin:0 0 6px">${o.delivery === 'pickup' ? T('Paiement à la boutique', 'Pay at the shop') : T('Paiement à la livraison', 'Pay on delivery')}</h3><p style="margin:0">${T('Vous payez', 'You pay')} <b>${money(o.total)}</b> ${T('en espèces ou Mobile Money', 'in cash or Mobile Money')} ${o.delivery === 'pickup' ? T('au retrait', 'at pickup') : T('au livreur', 'to the driver')}.</p></div>`
     : o.payment_status === 'paid' ? `<div class="mk-okbox" style="margin-bottom:12px"><b>${T('Paiement reçu', 'Payment received')} · ${money(o.total)}</b><br>${provider}${o.momo_tx ? ` · transaction ${esc(o.momo_tx)}` : ''}</div>`
+      : manualNo ? manualBox()
       : `<div class="mk-panel" style="margin-bottom:12px"><h3 style="margin:0 0 8px">${T('Payer avec', 'Pay with')} ${provider}</h3>
         ${o.payment_status === 'pending' ? `<p style="margin:0 0 10px">${T(`<b>Regardez votre téléphone</b> : confirmez le paiement de ${money(o.total)} avec votre code secret ${provider}.`, `<b>Check your phone</b>: confirm the payment of ${money(o.total)} with your ${provider} PIN.`)}</p><p class="mk-cond w">${T('En attente de votre confirmation…', 'Waiting for your confirmation…')}</p>`
           : `${o.payment_status === 'failed' ? `<p class="mk-err">${T('Le paiement n\'a pas abouti. Vous pouvez réessayer.', 'The payment did not go through. You can try again.')}</p>` : ''}<form class="mk-form" id="mk-pf"><label>${T('Numéro', 'Number')} ${provider}<input name="phone" type="tel" inputmode="tel" value="${esc(o.phone.replace(/^237/, ''))}"></label><button class="mk-btn o full">${T('Recevoir la demande de paiement', 'Get the payment request')} · ${money(o.total)}</button></form>`}
@@ -792,11 +807,17 @@ async function orderPage(token) {
     ${o.shop.whatsapp ? `<a class="mk-btn wa full" style="margin-top:14px" target="_blank" rel="noopener" href="${waLink(T(`Bonjour, au sujet de ma commande ${o.number} (${o.name}).`, `Hello, about my order ${o.number} (${o.name}).`))}">${ic('wa')} ${T('Une question ? Écrivez-nous sur WhatsApp', 'A question? Message us on WhatsApp')}</a>` : ''}
     <p style="text-align:center;margin-top:18px"><a class="mk-btn line" href="#boutique">${T('Continuer mes achats', 'Continue shopping')}</a></p></div>`);
   wireShell(); window.scrollTo(0, 0);
+  root.querySelectorAll('.mk-copy').forEach((b) => (b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy).then(() => toast(T('Copié', 'Copied'))).catch(() => {}); }));
+  root.querySelector('#mk-df')?.addEventListener('submit', async (e) => {
+    e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
+    try { await call('POST', `/api/store/orders/${encodeURIComponent(token)}/declare`, { provider: o.payment_method, tx: e.target.tx.value, phone: e.target.phone.value }); orderPage(token); }
+    catch (err) { b.disabled = false; toast(err.message); }
+  });
   root.querySelector('#mk-pf')?.addEventListener('submit', async (e) => {
     e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true; b.textContent = T('Envoi de la demande…', 'Sending the request…');
     try { await call('POST', `/api/store/orders/${encodeURIComponent(token)}/pay`, { provider: o.payment_method, phone: e.target.phone.value }); orderPage(token); }
     catch (err) { b.disabled = false; b.textContent = T('Réessayer', 'Try again'); toast(err.message); }
   });
-  if (o.payment_status === 'pending') poll = setInterval(async () => { try { const x = await call('GET', `/api/store/orders/${encodeURIComponent(token)}/pay`); if (!here()) return unmount(); if (x.payment_status !== 'pending') { clearInterval(poll); orderPage(token); } } catch {} }, 2000);
+  if (o.payment_status === 'pending' && !manualNo) poll = setInterval(async () => { try { const x = await call('GET', `/api/store/orders/${encodeURIComponent(token)}/pay`); if (!here()) return unmount(); if (x.payment_status !== 'pending') { clearInterval(poll); orderPage(token); } } catch {} }, 2000);
   else if (!['delivered', 'cancelled'].includes(o.status)) poll = setInterval(async () => { try { const x = await call('GET', `/api/store/orders/${encodeURIComponent(token)}`); if (!here()) return unmount(); if (x.status !== o.status || x.payment_status !== o.payment_status) orderPage(token); } catch {} }, 15000);
 }

@@ -18,14 +18,14 @@ import * as R from './reports.js';
 import { stockList, expiringLots, assertStore } from './stock.js';
 import { renderReceipt, renderLabels, renderZReport, renderPO } from './print.js';
 import { migrateMarket } from './eshop-market.js';
-import { migrateEshop, migrateEshop2, eshopRoutes, reservedMap, webInfoFor } from './eshop.js';
+import { migrateEshop, migrateEshop2, migrateEshop3, eshopRoutes, reservedMap, webInfoFor } from './eshop.js';
 
 export default {
   id: 'shop',
   requires: ['accounting'],
   name: { fr: 'Teknons POS', en: 'Teknons POS' },
   brand: { name: 'Teknons POS', short: 'POS', description: 'Caisse, stock et fidélité pour boutiques et supermarchés. FCFA, MTN MoMo, Orange Money.', navy: '#0A2540', accent: '#0B8AC9' },
-  migrate: (db) => { migrateShop(db); migrateEshop(db); migrateEshop2(db); migrateMarket(db); },
+  migrate: (db) => { migrateShop(db); migrateEshop(db); migrateEshop2(db); migrateMarket(db); migrateEshop3(db); },
   onCompanyCreated: seedCompanyShop,
 
   routes(r, { db, bus, momo }) {

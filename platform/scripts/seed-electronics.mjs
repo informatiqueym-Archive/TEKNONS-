@@ -51,7 +51,8 @@ await put('/api/shop/web/settings', { enabled: true, store_id: shopStore.id,
   about_en: 'Every device is checked in our workshop before it goes on sale: battery, screen, cameras, network. You see the real condition, every defect and the warranty on each listing.',
   hours_en: 'Monday to Saturday, 8:30 am – 7:30 pm', tagline: 'Téléphones, ordinateurs et électronique d\'occasion importés des USA et d\'Europe. Testés, garantis, livrés à Douala.',
   about: 'Chaque appareil est contrôlé dans notre atelier avant la mise en vente : batterie, écran, caméras, réseau. Vous voyez l\'état réel et la garantie sur chaque fiche.',
-  whatsapp: '237673799674', pickup_address: 'Bonabéri, Douala', city: 'Douala', delivery_fee_city: 1500, delivery_fee_other: 5000, cod: true, hours: 'Lundi à samedi, 8 h 30 – 19 h 30' });
+  whatsapp: '237673799674', pickup_address: 'Bonabéri, Douala', city: 'Douala', delivery_fee_city: 1500, delivery_fee_other: 5000, cod: true, hours: 'Lundi à samedi, 8 h 30 – 19 h 30',
+  pay_mode: 'manual', mtn_merchant: '673 79 96 74', om_merchant: '691 23 45 67', merchant_name: 'ABUNDANT GRACE INFORMATIQUE' });
 
 const sup = {};
 for (const [k, name, phone, city] of [['usa', 'TechSource USA (Atlanta)', '+1 404 555 0142', 'Atlanta'], ['eu', 'EuroRefurb (Bruxelles)', '+32 2 555 01 88', 'Bruxelles'], ['local', 'Grossiste Accessoires Akwa', '699 11 22 33', 'Douala']]) {
@@ -294,12 +295,11 @@ for (const [name, phone, delivery, address, pay, names, status, daysAgo] of orde
   const counts = {}; for (const n of names) { const it = byName(n); counts[it.id] = (counts[it.id] || 0) + 1; }
   const o = await pub('POST', '/api/store/orders', { name, phone, delivery, area: delivery === 'other' ? rest[0] || area : area, landmark: delivery === 'other' ? rest.slice(1).join(', ') : landmark, ...when, ...(delivery === 'pickup' ? {} : pos), lang: name === 'Boris Ekotto' ? 'en' : 'fr', city: delivery === 'other' ? 'Yaoundé' : 'Douala', payment_method: pay, lines: Object.entries(counts).map(([product_id, qty]) => ({ product_id: Number(product_id), qty })) });
   if (pay !== 'cod' && status !== 'cancelled') {
-    await pub('POST', `/api/store/orders/${o.token}/pay`, { provider: pay, phone });
-    db.run("UPDATE shop_web_orders SET momo_at = ? WHERE token = ?", new Date(Date.now() - 60000).toISOString(), o.token);
-    await new Promise((r) => setTimeout(r, 5200));
-    await pub('GET', `/api/store/orders/${o.token}/pay`);
+    // paid to the shop's merchant number; the newest one is still waiting for the shop's check
+    await pub('POST', `/api/store/orders/${o.token}/declare`, { provider: pay, phone, tx: pay === 'orange_money' ? `MP${String(260000 + k * 7919).slice(0, 6)}.${1000 + k * 37}.A${10000 + k * 113}` : String(8000000000 + k * 104729) });
   }
   const row = db.get('SELECT id FROM shop_web_orders WHERE token = ?', o.token);
+  if (pay !== 'cod' && status !== 'cancelled' && status !== 'new') await post(`/api/shop/web/orders/${row.id}/payment`, { received: true });
   const steps = { new: [], confirmed: ['confirmed'], shipped: ['confirmed', 'shipped'], delivered: ['confirmed', 'shipped', 'delivered'], cancelled: ['cancelled'] }[status];
   for (const st of steps) await post(`/api/shop/web/orders/${row.id}/status`, { status: st, payment_method: 'cash' });
   if (daysAgo) {
@@ -435,6 +435,7 @@ db.run('UPDATE alerts SET read = 1 WHERE company_id = ?', companyId);
 db.run("UPDATE alerts SET read = 0 WHERE company_id = ? AND kind = 'web_order' AND entity_id IN (SELECT id FROM shop_web_orders WHERE status = 'new')", companyId);
 db.run("UPDATE alerts SET read = 0 WHERE company_id = ? AND kind = 'web_review' AND entity_id IN (SELECT id FROM shop_web_reviews WHERE (kind = 'offer' AND offer_status = 'pending') OR (kind = 'question' AND reply = ''))", companyId);
 db.run("UPDATE alerts SET read = 0 WHERE company_id = ? AND kind = 'low_stock'", companyId);
+db.run("UPDATE alerts SET read = 0 WHERE company_id = ? AND kind = 'web_pay_check' AND entity_id IN (SELECT id FROM shop_web_orders WHERE payment_status = 'pending')", companyId);
 
 const stats = db.get("SELECT COUNT(*) n, SUM(total) v FROM shop_sales WHERE company_id = ? AND status = 'completed' AND kind = 'sale'", companyId);
 console.log(`Demo electronics shop "${SHOP}": ${items.length} articles · ${stats.n} sales · ${stats.v} FCFA · ${orders.length} online orders`);

@@ -112,6 +112,22 @@ export function migrateEshop2(db) {
   `);
 }
 
+/** Payment straight to the shop's own MTN / Orange merchant account: the customer
+ * pays from his phone, types the transaction ID, and the shop confirms it. */
+export function migrateEshop3(db) {
+  db.migrate('shop-web-004', `
+    ALTER TABLE shop_web_settings ADD COLUMN pay_mode TEXT NOT NULL DEFAULT 'manual';  -- manual (merchant numbers) or api
+    ALTER TABLE shop_web_settings ADD COLUMN mtn_merchant TEXT NOT NULL DEFAULT '';
+    ALTER TABLE shop_web_settings ADD COLUMN om_merchant TEXT NOT NULL DEFAULT '';
+    ALTER TABLE shop_web_settings ADD COLUMN merchant_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE shop_web_orders ADD COLUMN pay_declared_at TEXT;
+  `);
+}
+const MERCHANT = { mtn_momo: 'mtn_merchant', orange_money: 'om_merchant' };
+/** How each Mobile Money option works for this shop: 'manual', 'api' or false. */
+const payWay = (st, momo, provider) => (st.pay_mode === 'api' ? (momo.configured(provider) ? 'api' : false) : (st[MERCHANT[provider]] ? 'manual' : false));
+const manualInfo = (st) => (st.pay_mode === 'api' ? null : { name: st.merchant_name, mtn_momo: st.mtn_merchant, orange_money: st.om_merchant });
+
 const parse = (s, def) => { try { return JSON.parse(s); } catch { return def; } };
 
 export function webSettings(db, cid) {
@@ -165,8 +181,9 @@ function orderOf(db, cid, id) {
 }
 const publicOrder = (o, company, st) => ({
   number: o.number, token: o.token, name: o.name, phone: o.phone, delivery: o.delivery, city: o.city, address: o.address, area: o.area, landmark: o.landmark, lat: o.lat, lng: o.lng, wanted_date: o.wanted_date, wanted_time: o.wanted_time, delivery_fee: o.delivery_fee, subtotal: o.subtotal, discount: o.discount, promo_code: o.promo_code, total: o.total,
-  payment_method: o.payment_method, payment_status: o.payment_status, momo_tx: o.momo_tx, status: o.status, created_at: o.created_at, updated_at: o.updated_at,
+  payment_method: o.payment_method, payment_status: o.payment_status, momo_tx: o.momo_tx, momo_phone: o.momo_phone, pay_declared_at: o.pay_declared_at, status: o.status, created_at: o.created_at, updated_at: o.updated_at,
   lines: o.lines.map((l) => ({ description: l.description, qty: l.qty, unit_price: l.unit_price, list_price: l.list_price, price_note: l.price_note, total: l.total, photo: l.photo, product_id: l.product_id })),
+  manual: manualInfo(st),
   shop: { name: company.name, phone: company.phone, whatsapp: st.whatsapp, pickup_address: st.pickup_address, hours: st.hours, hours_en: st.hours_en },
 });
 
@@ -227,7 +244,7 @@ export function eshopRoutes(r, { db, bus, momo }) {
     for (const i of items) { if (i.category_id) cats[i.category_id] = { id: i.category_id, name: i.category, n: (cats[i.category_id]?.n || 0) + 1 }; if (i.brand) brands[i.brand] = (brands[i.brand] || 0) + 1; }
     return {
       shop: { id: c, name: co.name, logo: co.logo || '', phone: co.phone, city: st.city, address: co.address, tagline: st.tagline, about: st.about, tagline_en: st.tagline_en, about_en: st.about_en, hours_en: st.hours_en, whatsapp: st.whatsapp, pickup_address: st.pickup_address, hours: st.hours,
-        delivery_fee_city: st.delivery_fee_city, delivery_fee_other: st.delivery_fee_other, cod: !!st.cod, momo: { mtn_momo: momo.configured('mtn_momo'), orange_money: momo.configured('orange_money'), demo: momo.mode === 'simulation' } },
+        delivery_fee_city: st.delivery_fee_city, delivery_fee_other: st.delivery_fee_other, cod: !!st.cod, momo: { mtn_momo: !!payWay(st, momo, 'mtn_momo'), orange_money: !!payWay(st, momo, 'orange_money'), demo: momo.mode === 'simulation' && st.pay_mode === 'api', manual: manualInfo(st) } },
       categories: Object.values(cats), brands: Object.entries(brands).map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n), conditions: CONDITIONS, condition_counts: items.reduce((m, i) => ((m[i.condition] = (m[i.condition] || 0) + 1), m), {}),
       items: items.map((i) => publicItem(i)),
       deal: st.deal_product_id && st.deal_ends_at > now() ? { product_id: st.deal_product_id, ends_at: st.deal_ends_at } : null,
@@ -260,6 +277,7 @@ export function eshopRoutes(r, { db, bus, momo }) {
     }
     const payment = oneOf(b.payment_method, ['mtn_momo', 'orange_money', 'cod'], 'payment_method');
     if (payment === 'cod' && !st.cod) throw bad('payment_method', 'Le paiement à la livraison n\'est pas proposé');
+    if (payment !== 'cod' && !payWay(st, momo, payment)) throw bad('payment_method', `${PROVIDERS[payment].fr} n'est pas proposé par cette boutique`);
     const raw = (Array.isArray(b.lines) ? b.lines : []).slice(0, 50);
     if (!raw.length) throw bad('lines', 'Votre panier est vide');
     const u = storeCustomer(db, ctx, c);
@@ -312,6 +330,7 @@ export function eshopRoutes(r, { db, bus, momo }) {
     if (o.payment_status === 'paid') return publicOrder(o, company(c), st);
     if (o.status === 'cancelled') throw conflict('cancelled', 'Cette commande est annulée');
     const provider = oneOf(ctx.body.provider || o.payment_method, Object.keys(PROVIDERS), 'provider');
+    if (payWay(st, momo, provider) === 'manual') throw conflict('manual', 'Payez au numéro marchand de la boutique puis indiquez l\'ID de la transaction');
     if (!momo.configured(provider)) throw conflict('momo_config', `${PROVIDERS[provider].fr} n'est pas encore activé pour cette boutique`);
     let phone; try { phone = normalizePhone(ctx.body.phone || o.phone); } catch { throw bad('phone', 'Numéro Mobile Money invalide'); }
     const res = await momo.requestPayment({ provider, phone, amount: o.total, reference: o.number, description: `${company(c).name} – commande ${o.number}` });
@@ -333,7 +352,33 @@ export function eshopRoutes(r, { db, bus, momo }) {
     return publicOrder(orderOf(db, c, o.id), company(c), st);
   });
 
+  // The customer has paid the merchant number from his phone and gives the transaction ID.
+  r.post('/api/store/orders/:token/declare', (ctx) => {
+    const { o, c, st } = byToken(ctx);
+    if (o.payment_status === 'paid') return publicOrder(o, company(c), st);
+    if (o.status === 'cancelled') throw conflict('cancelled', 'Cette commande est annulée');
+    const provider = oneOf(ctx.body.provider || o.payment_method, Object.keys(PROVIDERS), 'provider');
+    if (payWay(st, momo, provider) !== 'manual') throw conflict('not_manual', 'Ce mode de paiement ne se déclare pas');
+    const tx = str(ctx.body.tx, 40).replace(/\s+/g, '');
+    if (tx.length < 5) throw bad('tx', 'Indiquez l\'ID de la transaction reçu par SMS');
+    let phone; try { phone = normalizePhone(ctx.body.phone || o.phone); } catch { throw bad('phone', 'Numéro Mobile Money invalide'); }
+    db.run("UPDATE shop_web_orders SET payment_method = ?, payment_status = 'pending', momo_phone = ?, momo_tx = ?, momo_ref = NULL, pay_declared_at = ?, updated_at = ? WHERE id = ?", provider, phone, tx, now(), now(), o.id);
+    raiseAlert(db, bus, c, { kind: 'web_pay_check', level: 'warning', title: `Paiement à vérifier : ${o.number}`, body: `${fcfa(o.total)} par ${PROVIDERS[provider].fr} · ID ${tx}`, entity: 'web_order_pay', entity_id: o.id });
+    changed(c, o.id);
+    return publicOrder(orderOf(db, c, o.id), company(c), st);
+  });
+
   // ---------------- Back office ----------------
+  // The shop checks its MTN / Orange merchant account and confirms (or not) a declared payment.
+  r.post('/api/shop/web/orders/:id/payment', requirePerm('pos', 'sales'), (ctx) => {
+    const c = cid(ctx); const o = orderOf(db, c, Number(ctx.params.id));
+    const ok = !!ctx.body.received;
+    if (o.payment_status === 'paid' && ok) return orderOf(db, c, o.id);
+    db.run('UPDATE shop_web_orders SET payment_status = ?, updated_at = ? WHERE id = ?', ok ? 'paid' : 'failed', now(), o.id);
+    audit(db, ctx, ok ? 'payment_confirmed' : 'payment_rejected', 'web_order', o.id, { tx: o.momo_tx, total: o.total });
+    changed(c, o.id);
+    return orderOf(db, c, o.id);
+  });
   r.get('/api/shop/web/settings', requirePerm('read'), (ctx) => webSettings(db, cid(ctx)));
   r.put('/api/shop/web/settings', requirePerm('settings'), (ctx) => {
     const c = cid(ctx); const cur = webSettings(db, c); const b = ctx.body;
@@ -342,6 +387,8 @@ export function eshopRoutes(r, { db, bus, momo }) {
       b.enabled === undefined ? cur.enabled : (b.enabled ? 1 : 0), store || null, str(b.tagline ?? cur.tagline, 160), str(b.about ?? cur.about, 2000), str(b.whatsapp ?? cur.whatsapp, 30),
       str(b.pickup_address ?? cur.pickup_address, 300), str(b.city ?? cur.city, 60) || 'Douala', int(b.delivery_fee_city, 'delivery_fee_city', { min: 0, def: cur.delivery_fee_city }),
       int(b.delivery_fee_other, 'delivery_fee_other', { min: 0, def: cur.delivery_fee_other }), b.cod === undefined ? cur.cod : (b.cod ? 1 : 0), str(b.hours ?? cur.hours, 200), c);
+    db.run('UPDATE shop_web_settings SET pay_mode = ?, mtn_merchant = ?, om_merchant = ?, merchant_name = ? WHERE company_id = ?', oneOf(b.pay_mode || cur.pay_mode, ['manual', 'api'], 'pay_mode'),
+      str(b.mtn_merchant ?? cur.mtn_merchant, 40), str(b.om_merchant ?? cur.om_merchant, 40), str(b.merchant_name ?? cur.merchant_name, 80), c);
     db.run('UPDATE shop_web_settings SET tagline_en = ?, about_en = ?, hours_en = ? WHERE company_id = ?', str(b.tagline_en ?? cur.tagline_en, 160), str(b.about_en ?? cur.about_en, 2000), str(b.hours_en ?? cur.hours_en, 200), c);
     return webSettings(db, c);
   });

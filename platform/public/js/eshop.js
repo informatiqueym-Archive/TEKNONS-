@@ -20,7 +20,8 @@ const lg = () => (state.lang === 'en' ? 'en' : 'fr');
 const condName = (k) => CONDITIONS[k]?.[lg()] || k;
 const wantedTxt = (o) => (o.wanted_date ? `${new Date(`${o.wanted_date}T12:00:00Z`).toLocaleDateString(state.lang === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}${o.wanted_time ? ` · ${state.lang === 'en' ? o.wanted_time : o.wanted_time.replace(':', ' h ')}` : ''}` : '');
 const pillS = (s) => `<span class="pill ${ST[s]?.[0] || ''}">${esc(L(ST[s]?.[1] || s, ST[s]?.[2]))}</span>`;
-const pillP = (o) => `<span class="pill ${PST[o.payment_status]?.[0] || ''}">${esc(L(PST[o.payment_status]?.[1] || o.payment_status, PST[o.payment_status]?.[2]))}</span>`;
+const pillP = (o) => (o.payment_status === 'pending' && o.pay_declared_at ? `<span class="pill warn">${L('Paiement à vérifier', 'Payment to check')}</span>` : pillP0(o));
+const pillP0 = (o) => `<span class="pill ${PST[o.payment_status]?.[0] || ''}">${esc(L(PST[o.payment_status]?.[1] || o.payment_status, PST[o.payment_status]?.[2]))}</span>`;
 const when = (iso) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 const wa = (phone) => String(phone || '').replace(/\D/g, '').replace(/^(6\d{8})$/, '237$1');
 
@@ -104,6 +105,11 @@ R('/web/order/:id', async (ctx) => {
       ${o.note ? `<p style="margin:8px 0 0">« ${esc(o.note)} »</p>` : ''}${o.lang === 'en' ? `<div class="muted sm" style="margin-top:6px">${L('Le client a commandé en anglais.', 'The customer ordered in English.')}</div>` : ''}</div>
       <div class="r"><div class="doc-amount">${money(o.total)}</div><div class="muted">${esc(pay(o.payment_method))}</div><div style="margin-top:6px">${pillS(o.status)} ${pillP(o)}</div>
       ${o.momo_tx ? `<div class="muted sm">Transaction ${esc(o.momo_tx)}</div>` : ''}${o.sale_id ? `<div style="margin-top:6px"><a href="#/pos/sale/${o.sale_id}">${L('Ticket', 'Receipt')} ${esc(o.sale_number || '')}</a></div>` : ''}</div></div>
+    ${o.payment_status === 'pending' && o.pay_declared_at ? `<div class="card" style="margin:14px 0 0;border-color:#d97706;background:#fff8eb">
+      <b style="font-size:16px">${L('Le client dit avoir payé', 'The customer says they paid')} ${money(o.total)} ${L('par', 'by')} ${esc(pay(o.payment_method))}</b>
+      <div style="margin-top:4px">${L('Depuis le', 'From')} <b>${esc(o.momo_phone || o.phone)}</b> · ${L('ID de transaction', 'Transaction ID')} <b>${esc(o.momo_tx)}</b> · ${when(o.pay_declared_at)}</div>
+      <div class="muted sm" style="margin-top:4px">${L('Vérifiez dans votre compte marchand (SMS ou application) que cet argent est bien arrivé avant de livrer.', 'Check in your merchant account (SMS or app) that the money has arrived before delivering.')}</div>
+      <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn primary" id="pay-ok">${L('Paiement reçu', 'Payment received')}</button><button class="btn" id="pay-no">${L('Pas trouvé', 'Not found')}</button></div></div>` : ''}
     ${o.status !== 'cancelled' ? `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px">${steps.map((s, i) => `<div style="text-align:center;font-size:13px;font-weight:600;color:${i <= idx ? 'var(--ink)' : 'var(--muted)'}"><div style="height:6px;border-radius:99px;margin-bottom:6px;background:${i <= idx ? 'var(--blue)' : 'var(--line)'}"></div>${esc(s === 'shipped' && o.delivery === 'pickup' ? L('Prête', 'Ready') : L(ST[s][1], ST[s][2]))}</div>`).join('')}</div>` : ''}
     ${next.length || canCancel ? `<div class="row" style="justify-content:flex-end;margin-top:14px;flex-wrap:wrap">${canCancel ? `<button class="btn danger" id="cancel">${L('Annuler', 'Cancel')}</button>` : ''}${next.map(([s, l, c]) => `<button class="btn ${c}" data-to="${s}">${esc(l)}</button>`).join('')}</div>` : ''}</div>
   <h3 style="margin:18px 0 10px">${L('Articles', 'Items')}</h3>
@@ -123,6 +129,9 @@ R('/web/order/:id', async (ctx) => {
     }
     setStatus(to);
   }));
+  const payCheck = async (received) => { try { await api.post(`/api/shop/web/orders/${o.id}/payment`, { received }); toast(received ? L('Paiement confirmé : le client le voit sur sa commande', 'Payment confirmed: the customer sees it on the order') : L('Le client est prévenu que le paiement n\'a pas été trouvé', 'The customer is told the payment was not found'), 'ok'); ctx.rerender(); } catch (e) { showError(e); } };
+  document.getElementById('pay-ok')?.addEventListener('click', () => payCheck(true));
+  document.getElementById('pay-no')?.addEventListener('click', async () => { if (await confirmDlg(L('Paiement introuvable', 'Payment not found'), L('Le client verra que son paiement n\'a pas été trouvé et pourra renvoyer le bon ID.', 'The customer will see the payment was not found and can send the right ID.'))) payCheck(false); });
   document.getElementById('cancel')?.addEventListener('click', async () => {
     if (!await confirmDlg(L('Annuler la commande', 'Cancel order'), o.payment_status === 'paid' ? L('Ce client a déjà payé : pensez à le rembourser. Les articles redeviennent disponibles.', 'This customer already paid: remember to refund. Items become available again.') : L('Les articles redeviennent disponibles à la vente.', 'Items become available again.'), L('Annuler la commande', 'Cancel order'), true)) return;
     setStatus('cancelled');
@@ -455,10 +464,14 @@ R('/web/settings', async (ctx) => {
     ${field({ name: 'pickup_address', label: L('Adresse de retrait', 'Pickup address'), value: s.pickup_address, span: true })}
     ${field({ name: 'hours', label: L('Horaires', 'Opening hours'), value: s.hours })}${field({ name: 'hours_en', label: L('Horaires en anglais', 'Opening hours in English'), value: s.hours_en })}${field({ name: 'city', label: L('Ville', 'City'), value: s.city })}
     ${field({ name: 'delivery_fee_city', label: L('Livraison dans Douala, prix unique (FCFA)', 'Delivery in Douala, one price (FCFA)'), type: 'number', min: 0, value: s.delivery_fee_city })}
+    <h3 style="grid-column:1/-1;margin:10px 0 0">${L('Paiement Mobile Money', 'Mobile Money payment')}</h3>
+    ${field({ name: 'pay_mode', label: L('Comment les clients paient', 'How customers pay'), type: 'select', span: true, value: s.pay_mode, options: [['manual', L('Sur mes numéros marchands MTN et Orange, je confirme chaque paiement', 'To my MTN and Orange merchant numbers, I confirm each payment')], ['api', L('Demande de paiement automatique (clés API MTN / Orange ou Campay)', 'Automatic payment request (MTN / Orange or Campay API keys)')]] })}
+    ${field({ name: 'mtn_merchant', label: L('Numéro ou code marchand MTN MoMo', 'MTN MoMo merchant number or code'), value: s.mtn_merchant, placeholder: '6XX XX XX XX' })}${field({ name: 'om_merchant', label: L('Numéro ou code marchand Orange Money', 'Orange Money merchant number or code'), value: s.om_merchant, placeholder: '6XX XX XX XX' })}
+    ${field({ name: 'merchant_name', label: L('Nom affiché au client quand il paie', 'Name the customer sees when paying'), value: s.merchant_name, span: true, hint: L('Le client vérifie ce nom avant de valider. Laissez un numéro vide pour ne pas proposer cet opérateur.', 'The customer checks this name before confirming. Leave a number empty to hide that operator.') })}
     <div style="grid-column:1/-1" class="row between"><a href="#boutique">${L('Ouvrir la boutique en ligne', 'Open the online store')}</a><button class="btn primary">${L('Enregistrer', 'Save')}</button></div></form></div>`;
   ctx.el.querySelector('#f').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
-    try { await api.put('/api/shop/web/settings', { enabled: f.enabled.checked, cod: f.cod.checked, tagline: f.tagline.value, about: f.about.value, tagline_en: f.tagline_en.value, about_en: f.about_en.value, hours_en: f.hours_en.value, store_id: f.store_id.value, whatsapp: f.whatsapp.value, pickup_address: f.pickup_address.value, hours: f.hours.value, city: f.city.value, delivery_fee_city: f.delivery_fee_city.value }); toast(L('Réglages enregistrés', 'Settings saved'), 'ok'); }
+    try { await api.put('/api/shop/web/settings', { enabled: f.enabled.checked, cod: f.cod.checked, tagline: f.tagline.value, about: f.about.value, tagline_en: f.tagline_en.value, about_en: f.about_en.value, hours_en: f.hours_en.value, store_id: f.store_id.value, whatsapp: f.whatsapp.value, pickup_address: f.pickup_address.value, hours: f.hours.value, city: f.city.value, delivery_fee_city: f.delivery_fee_city.value, pay_mode: f.pay_mode.value, mtn_merchant: f.mtn_merchant.value, om_merchant: f.om_merchant.value, merchant_name: f.merchant_name.value }); toast(L('Réglages enregistrés', 'Settings saved'), 'ok'); }
     catch (err) { showError(err); }
   });
 });
