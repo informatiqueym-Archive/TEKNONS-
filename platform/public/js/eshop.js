@@ -14,7 +14,7 @@ const ST = {
 };
 const PAY = { mtn_momo: ['MTN MoMo', 'MTN MoMo'], orange_money: ['Orange Money', 'Orange Money'], cod: ['À la livraison', 'On delivery'] };
 const PST = { unpaid: ['', 'À encaisser', 'To collect'], pending: ['info', 'Paiement en cours', 'Payment pending'], paid: ['ok', 'Payée', 'Paid'], failed: ['bad', 'Paiement échoué', 'Payment failed'] };
-const DELIV = { pickup: ['Retrait en boutique', 'Store pickup'], city: ['Livraison en ville', 'City delivery'], other: ['Autre ville', 'Other city'] };
+const DELIV = { pickup: ['Retrait en boutique', 'Store pickup'], city: ['Livraison à Douala', 'Delivery in Douala'], other: ['Autre ville', 'Other city'] };
 const pay = (k) => L(...(PAY[k] || [k])); const deliv = (k) => L(...(DELIV[k] || [k]));
 const lg = () => (state.lang === 'en' ? 'en' : 'fr');
 const condName = (k) => CONDITIONS[k]?.[lg()] || k;
@@ -28,12 +28,23 @@ export function nav(item) {
   return `<h6>${L('Boutique en ligne', 'Online store')}</h6>
   ${item('/web/orders', 'truck', 'Commandes en ligne', 'Online orders', canAny('pos', 'sales', 'read'))}
   ${item('/web/items', 'tag', 'Articles en ligne', 'Online products', canAny('stock', 'settings', 'read'))}
+  ${item('/web/messages', 'star', 'Avis, questions et offres', 'Reviews, questions & offers', canAny('pos', 'sales', 'read'))}
+  ${item('/web/promos', 'percent', 'Promotions en ligne', 'Online promotions', can('settings'))}
   ${item('/web/settings', 'gear', 'Réglages de la boutique', 'Store settings', can('settings'))}
   <a href="#boutique" target="_self">${icon('eye')}<span>${L('Voir la boutique', 'View the store')}</span></a>`;
 }
 
 /** Banner for the dashboard: online orders waiting for the team. */
 export async function dashBanner() {
+  let extra = '';
+  try {
+    const { counts: m } = await api.get('/api/shop/web/reviews?kind=offer_pending');
+    if (m.offers || m.questions) extra = `<a class="card" href="#/web/messages" style="display:flex;gap:12px;align-items:center;margin-bottom:16px;border-color:var(--amber, #d97706);background:#fff8eb;color:inherit;text-decoration:none">
+      <span style="color:#b45309">${icon('star')}</span><span style="flex:1"><b>${m.offers ? `${m.offers} ${L('offre(s) de prix à accepter ou refuser', 'price offer(s) to accept or decline')}` : ''}${m.offers && m.questions ? ' · ' : ''}${m.questions ? `${m.questions} ${L('question(s) de clients sans réponse', 'unanswered customer question(s)')}` : ''}</b></span><span class="btn sm">${L('Répondre', 'Reply')}</span></a>`;
+  } catch { /* no access */ }
+  return extra + await ordersBanner();
+}
+async function ordersBanner() {
   try {
     const { counts } = await api.get('/api/shop/web/orders?status=open');
     const n = (counts.new || 0) + (counts.confirmed || 0) + (counts.shipped || 0);
@@ -233,6 +244,91 @@ R('/web/item/:id', async (ctx) => {
 });
 
 // ---------------- Settings ----------------
+// ---------------- Reviews, questions and price offers ----------------
+const reload = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
+const starsTxt = (n) => '★'.repeat(n || 0) + '☆'.repeat(5 - (n || 0));
+const OFS = { pending: ['warn', 'À décider', 'To decide'], accepted: ['ok', 'Acceptée', 'Accepted'], refused: ['bad', 'Refusée', 'Declined'], used: ['ok', 'Achetée', 'Bought'] };
+R('/web/messages', async (ctx) => {
+  ctx.title(L('Avis, questions et offres', 'Reviews, questions & offers'));
+  ctx.actions(`<a class="btn" href="#boutique">${icon('eye')}<span class="hide-m">${L('Voir la boutique', 'View store')}</span></a>`);
+  const kind = ctx.query.kind ?? 'todo';
+  const api_kind = kind === 'todo' ? 'offer_pending' : kind;
+  let { rows, counts } = await api.get(`/api/shop/web/reviews${qs({ kind: api_kind === 'all' ? '' : api_kind })}`);
+  if (kind === 'todo') rows = rows.concat((await api.get('/api/shop/web/reviews?kind=unanswered')).rows);
+  const tabs = [['todo', L('À traiter', 'To handle'), (counts.offers || 0) + (counts.questions || 0)], ['offer', L('Offres de prix', 'Price offers')], ['question', L('Questions', 'Questions')], ['review', L('Avis', 'Reviews'), counts.reviews], ['all', L('Tout', 'All')]];
+  const canAccept = ['owner', 'admin', 'manager'].includes(state.me.user.role);
+  const card = (x) => {
+    const head = x.kind === 'review' ? `<span style="color:#f5a524;letter-spacing:1px">${starsTxt(x.rating)}</span> <span class="pill">${L('Avis', 'Review')}</span>`
+      : x.kind === 'offer' ? `<span class="pill ${OFS[x.offer_status]?.[0] || ''}">${esc(L(OFS[x.offer_status]?.[1], OFS[x.offer_status]?.[2]))}</span> <b>${L('Offre', 'Offer')} ${money(x.offer_price)}</b> <span class="muted sm">${L('prix affiché', 'listed')} ${money(x.price)} · ${L('écart', 'gap')} −${Math.round((1 - x.offer_price / x.price) * 100)} %</span>`
+        : `<span class="pill info">${L('Question', 'Question')}</span>`;
+    return `<div class="card" data-id="${x.id}" style="margin-bottom:12px;${x.hidden ? 'opacity:.55' : ''}">
+      <div class="row between" style="gap:8px;flex-wrap:wrap"><div>${head}</div><span class="muted sm">${when(x.created_at)}</span></div>
+      <div style="margin:6px 0 2px"><a href="#boutique/a/${x.product_id}"><b>${esc(x.product)}</b></a></div>
+      <div class="sm"><b>${esc(x.author)}</b>${x.verified ? ` · <span style="color:var(--green-d, #0f8a5f)">${L('achat vérifié', 'verified purchase')}</span>` : ''}${x.phone ? ` · <a href="https://wa.me/${wa(x.phone)}" target="_blank" rel="noopener">${esc(x.phone)}</a>` : ''}${x.hidden ? ` · <b>${L('masqué', 'hidden')}</b>` : ''}</div>
+      ${x.body ? `<p style="margin:8px 0">${esc(x.body)}</p>` : ''}
+      ${x.reply ? `<div class="sm" style="background:var(--bg, #f3f4f6);border-left:3px solid var(--blue, #2155d6);padding:8px 10px;border-radius:8px;margin:6px 0"><b>${L('Votre réponse', 'Your reply')} :</b> ${esc(x.reply)}</div>` : ''}
+      <form class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap" data-f="${x.id}"><input class="in" name="reply" style="flex:1;min-width:220px" placeholder="${x.kind === 'offer' && x.offer_status === 'pending' ? L('Message au client (facultatif)', 'Message to the customer (optional)') : L('Répondre publiquement…', 'Reply publicly…')}">
+        ${x.kind === 'offer' && x.offer_status === 'pending' ? `${canAccept ? `<button class="btn primary sm" data-act="accepted">${L('Accepter', 'Accept')} ${money(x.offer_price)}</button>` : ''}<button class="btn sm" data-act="refused">${L('Refuser', 'Decline')}</button>` : `<button class="btn sm primary" data-act="reply">${L('Répondre', 'Reply')}</button>`}
+        <button class="btn ghost sm" type="button" data-hide="${x.hidden ? 0 : 1}">${x.hidden ? L('Afficher', 'Show') : L('Masquer', 'Hide')}</button></form></div>`;
+  };
+  ctx.el.innerHTML = `<p class="muted" style="margin-top:0">${L('Les clients connectés laissent des avis (seulement s\'ils ont acheté), posent des questions et font des offres de prix sur les articles d\'occasion. Une offre acceptée réserve ce prix au client dans son panier.', 'Signed-in customers leave reviews (only after buying), ask questions and make price offers on used items. An accepted offer reserves that price for the customer in their cart.')}</p>
+    <div class="filters"><div class="tabs">${tabs.map(([k, l, n]) => `<a href="#/web/messages${qs({ kind: k })}" class="${kind === k ? 'on' : ''}">${esc(l)}${n ? ` (${n})` : ''}</a>`).join('')}</div></div>
+    <div style="max-width:860px">${rows.map(card).join('') || `<div class="tbl-wrap"><div class="empty"><b>${L('Rien à traiter', 'Nothing to handle')}</b>${L('Les nouvelles offres et questions des clients arrivent ici, avec une alerte.', 'New customer offers and questions arrive here, with an alert.')}</div></div>`}</div>`;
+  ctx.el.querySelectorAll('form[data-f]').forEach((f) => {
+    let act = 'reply';
+    f.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { act = b.dataset.act; }));
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); const reply = f.reply.value.trim();
+      if (act === 'reply' && !reply) return toast(L('Écrivez votre réponse', 'Write your reply'));
+      try { await api.post(`/api/shop/web/reviews/${f.dataset.f}`, act === 'reply' ? { reply } : { offer_status: act, reply }); toast(act === 'accepted' ? L('Offre acceptée : le client voit son prix', 'Offer accepted: the customer sees their price') : act === 'refused' ? L('Offre refusée', 'Offer declined') : L('Réponse publiée', 'Reply posted')); reload(); }
+      catch (err) { showError(err); }
+    });
+    f.querySelector('[data-hide]').addEventListener('click', async (e) => { try { await api.post(`/api/shop/web/reviews/${f.dataset.f}`, { hidden: e.currentTarget.dataset.hide === '1' }); reload(); } catch (err) { showError(err); } });
+  });
+}, true);
+
+// ---------------- Online promotions: deal of the day, promo codes, flash sales ----------------
+R('/web/promos', async (ctx) => {
+  ctx.title(L('Promotions en ligne', 'Online promotions'));
+  const [s, codes, items, promos] = await Promise.all([api.get('/api/shop/web/settings'), api.get('/api/shop/web/codes'), api.get('/api/shop/web/items'), api.get('/api/shop/promos').catch(() => [])]);
+  const online = items.filter((i) => i.published);
+  const deal = s.deal_product_id && s.deal_ends_at > new Date().toISOString() ? items.find((i) => i.id === s.deal_product_id) : null;
+  const today = new Date().toISOString().slice(0, 10);
+  const flash = promos.filter((p) => p.active && p.end_date && p.end_date >= today);
+  ctx.el.innerHTML = `<div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;align-items:start">
+    <div class="card"><h3 style="margin-top:0">${icon('star')} ${L('Prix du jour', 'Deal of the day')}</h3>
+      <p class="muted sm">${L('Un article à prix cassé en grand sur la page d\'accueil, avec un compte à rebours.', 'One item at a knock-down price, big on the home page, with a countdown.')}</p>
+      ${deal ? `<div class="card" style="background:#fff7ed;border-color:#fdba74;margin-bottom:12px"><b>${esc(deal.name)}</b><br>${money(s.deal_price)} <s class="muted">${money(deal.price)}</s><br><span class="sm">${L('Se termine le', 'Ends')} ${when(s.deal_ends_at)}</span>
+        <div style="margin-top:8px"><button class="btn sm" id="stopdeal">${L('Arrêter', 'Stop')}</button></div></div>` : `<p><b>${L('Aucun prix du jour en cours.', 'No deal of the day running.')}</b></p>`}
+      <form id="fdeal" class="form">${field({ name: 'product_id', label: L('Article', 'Item'), type: 'select', options: online.map((i) => [i.id, `${i.name} · ${num(i.price)} F`]), value: s.deal_product_id || '' })}
+        <div class="f2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${field({ name: 'price', label: L('Prix du jour (FCFA)', 'Deal price (FCFA)'), type: 'number', min: 1, required: true })}${field({ name: 'hours', label: L('Durée (heures)', 'Duration (hours)'), type: 'number', min: 1, value: 24 })}</div>
+        <button class="btn primary">${L('Lancer le prix du jour', 'Start the deal')}</button></form></div>
+    <div class="card"><div class="row between"><h3 style="margin:0">${icon('tag')} ${L('Codes promo', 'Promo codes')}</h3><button class="btn sm primary" id="newcode">${icon('plus')}${L('Nouveau code', 'New code')}</button></div>
+      <p class="muted sm">${L('Le client tape le code dans son panier. Partagez-le sur WhatsApp, Facebook ou en boutique.', 'Customers type the code in their cart. Share it on WhatsApp, Facebook or in store.')}</p>
+      ${table({ rows: codes, columns: [
+        { label: 'Code', render: (c) => `<b class="mono">${esc(c.code)}</b><div class="muted sm">${esc(c.label || '')}</div>` },
+        { label: L('Remise', 'Discount'), render: (c) => `${c.kind === 'percent' ? `${c.value} %` : money(c.value)}${c.min_total ? `<div class="muted sm">${L('dès', 'from')} ${money(c.min_total)}</div>` : ''}` },
+        { label: L('Utilisé', 'Used'), cls: 'r num', render: (c) => `${c.uses || 0}${c.max_uses ? ` / ${c.max_uses}` : ''}` },
+        { label: '', cls: 'r', render: (c) => `<button class="btn ghost sm" data-code="${c.id}" data-on="${c.active ? 0 : 1}">${c.active ? L('Désactiver', 'Turn off') : L('Activer', 'Turn on')}</button>` }],
+        empty: `<b>${L('Aucun code', 'No codes')}</b>` })}</div>
+    <div class="card"><div class="row between"><h3 style="margin:0">${icon('percent')} ${L('Ventes flash', 'Flash sales')}</h3><a class="btn sm" href="#/shop/promos">${L('Gérer', 'Manage')}</a></div>
+      <p class="muted sm">${L('Les promotions de la caisse avec une date de fin apparaissent en ligne comme ventes flash, avec le prix barré et un compte à rebours. Même prix en boutique et en ligne.', 'Till promotions with an end date show online as flash sales, with the old price struck through and a countdown. Same price in store and online.')}</p>
+      ${table({ rows: flash, columns: [{ label: L('Promotion', 'Promotion'), render: (p) => `<b>${esc(p.product_name || p.category_name || p.name)}</b><div class="muted sm">${esc(p.name)}</div>` }, { label: L('Remise', 'Discount'), render: (p) => (p.kind === 'percent' ? `−${p.value} %` : money(p.value)) }, { label: L('Fin', 'Ends'), render: (p) => esc(p.end_date.split('-').reverse().join('/')) }],
+        empty: `<b>${L('Aucune vente flash en cours', 'No flash sale running')}</b>${L('Créez une promotion avec une date de fin.', 'Create a promotion with an end date.')}` })}</div></div>`;
+  ctx.el.querySelector('#fdeal').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target;
+    try { await api.put('/api/shop/web/deal', { product_id: Number(f.product_id.value), price: Number(f.price.value), hours: Number(f.hours.value) || 24 }); toast(L('Prix du jour lancé', 'Deal started')); reload(); } catch (err) { showError(err); }
+  });
+  ctx.el.querySelector('#stopdeal')?.addEventListener('click', async () => { try { await api.put('/api/shop/web/deal', { product_id: null }); reload(); } catch (err) { showError(err); } });
+  ctx.el.querySelectorAll('[data-code]').forEach((b) => b.addEventListener('click', async () => { try { await api.put(`/api/shop/web/codes/${b.dataset.code}`, { active: b.dataset.on === '1' }); reload(); } catch (err) { showError(err); } }));
+  ctx.el.querySelector('#newcode').addEventListener('click', async () => {
+    const ok = await dialog({ title: L('Nouveau code promo', 'New promo code'), body: `<div class="form">${field({ name: 'code', label: 'Code', required: true, placeholder: 'NOEL10' })}${field({ name: 'label', label: L('Description', 'Description'), placeholder: L('Fêtes : 10 % dès 100 000 FCFA', 'Holidays: 10% from 100,000 FCFA') })}
+      ${field({ name: 'kind', label: L('Type', 'Type'), type: 'select', options: [['percent', L('Pourcentage', 'Percentage')], ['amount', L('Montant fixe (FCFA)', 'Fixed amount (FCFA)')]] })}${field({ name: 'value', label: L('Valeur', 'Value'), type: 'number', min: 1, required: true })}
+      ${field({ name: 'min_total', label: L('Panier minimum (FCFA)', 'Minimum cart (FCFA)'), type: 'number', min: 0 })}${field({ name: 'ends_on', label: L('Valable jusqu\'au', 'Valid until'), type: 'date' })}${field({ name: 'max_uses', label: L('Nombre d\'utilisations max (0 = illimité)', 'Max uses (0 = unlimited)'), type: 'number', min: 0 })}</div>`,
+      onSubmit: (v) => api.post('/api/shop/web/codes', v) });
+    if (ok) { toast(L('Code créé', 'Code created')); reload(); }
+  });
+});
 R('/web/settings', async (ctx) => {
   ctx.title(L('Réglages de la boutique en ligne', 'Online store settings'));
   const s = await api.get('/api/shop/web/settings');
@@ -247,12 +343,11 @@ R('/web/settings', async (ctx) => {
     ${field({ name: 'whatsapp', label: 'WhatsApp', value: s.whatsapp, placeholder: '237 6XX XX XX XX' })}
     ${field({ name: 'pickup_address', label: L('Adresse de retrait', 'Pickup address'), value: s.pickup_address, span: true })}
     ${field({ name: 'hours', label: L('Horaires', 'Opening hours'), value: s.hours })}${field({ name: 'hours_en', label: L('Horaires en anglais', 'Opening hours in English'), value: s.hours_en })}${field({ name: 'city', label: L('Ville', 'City'), value: s.city })}
-    ${field({ name: 'delivery_fee_city', label: L('Livraison en ville (FCFA)', 'City delivery (FCFA)'), type: 'number', min: 0, value: s.delivery_fee_city })}
-    ${field({ name: 'delivery_fee_other', label: L('Autre ville (FCFA)', 'Other city (FCFA)'), type: 'number', min: 0, value: s.delivery_fee_other })}
+    ${field({ name: 'delivery_fee_city', label: L('Livraison dans Douala, prix unique (FCFA)', 'Delivery in Douala, one price (FCFA)'), type: 'number', min: 0, value: s.delivery_fee_city })}
     <div style="grid-column:1/-1" class="row between"><a href="#boutique">${L('Ouvrir la boutique en ligne', 'Open the online store')}</a><button class="btn primary">${L('Enregistrer', 'Save')}</button></div></form></div>`;
   ctx.el.querySelector('#f').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target;
-    try { await api.put('/api/shop/web/settings', { enabled: f.enabled.checked, cod: f.cod.checked, tagline: f.tagline.value, about: f.about.value, tagline_en: f.tagline_en.value, about_en: f.about_en.value, hours_en: f.hours_en.value, store_id: f.store_id.value, whatsapp: f.whatsapp.value, pickup_address: f.pickup_address.value, hours: f.hours.value, city: f.city.value, delivery_fee_city: f.delivery_fee_city.value, delivery_fee_other: f.delivery_fee_other.value }); toast(L('Réglages enregistrés', 'Settings saved'), 'ok'); }
+    try { await api.put('/api/shop/web/settings', { enabled: f.enabled.checked, cod: f.cod.checked, tagline: f.tagline.value, about: f.about.value, tagline_en: f.tagline_en.value, about_en: f.about_en.value, hours_en: f.hours_en.value, store_id: f.store_id.value, whatsapp: f.whatsapp.value, pickup_address: f.pickup_address.value, hours: f.hours.value, city: f.city.value, delivery_fee_city: f.delivery_fee_city.value }); toast(L('Réglages enregistrés', 'Settings saved'), 'ok'); }
     catch (err) { showError(err); }
   });
 });

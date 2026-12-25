@@ -34,6 +34,7 @@ export const DEFECTS = {
   speaker: { fr: 'Haut-parleur faible ou qui grésille', en: 'Weak or crackling speaker', g: 'work' },
   mic: { fr: 'Micro défectueux', en: 'Faulty microphone', g: 'work' },
   charging_port: { fr: 'Port de charge capricieux', en: 'Loose charging port', g: 'work' },
+  port_dead: { fr: 'Un port ou une prise ne fonctionne pas', en: 'One port or socket does not work', g: 'work' },
   buttons: { fr: 'Bouton défectueux', en: 'Faulty button', g: 'work' },
   wifi_bt: { fr: 'Wi-Fi ou Bluetooth instable', en: 'Unstable Wi-Fi or Bluetooth', g: 'work' },
   keyboard: { fr: 'Touches du clavier défectueuses', en: 'Faulty keyboard keys', g: 'work' },
@@ -45,6 +46,7 @@ export const DEFECTS = {
   no_power: { fr: 'Ne s\'allume pas', en: 'Does not power on', g: 'work' },
   no_charger: { fr: 'Sans chargeur', en: 'No charger included', g: 'box' },
   no_box: { fr: 'Sans boîte d\'origine', en: 'No original box', g: 'box' },
+  no_remote: { fr: 'Sans télécommande d\'origine', en: 'No original remote', g: 'box' },
 };
 export const DEFECT_GROUPS = { work: { fr: 'Ce qui ne marche pas bien', en: 'What does not work well' }, look: { fr: 'Aspect', en: 'Appearance' }, box: { fr: 'Ce qui manque', en: 'What is missing' } };
 
@@ -52,6 +54,9 @@ export const DEFECT_GROUPS = { work: { fr: 'Ce qui ne marche pas bien', en: 'Wha
 const GLOSSARY = {
   // categories
   'Ordinateurs portables': 'Laptops', 'Tablettes': 'Tablets', 'Télévisions': 'TVs', 'Consoles et jeux': 'Consoles & games', 'Montres connectées': 'Smartwatches',
+  'Ordinateurs de bureau': 'Desktop computers', 'Écrans et moniteurs': 'Monitors & screens', 'Imprimantes et scanners': 'Printers & scanners', 'Projecteurs': 'Projectors',
+  'Home cinéma et barres de son': 'Home cinema & soundbars', 'Microphones': 'Microphones', 'Routeurs et modems': 'Routers & modems', 'Points d\'accès Wi-Fi': 'Wi-Fi access points',
+  'Switchs réseau': 'Network switches', 'Onduleurs': 'UPS & power backup', 'Smartphones': 'Smartphones', 'Audio': 'Audio',
   'Accessoires': 'Accessories', 'Téléphones': 'Phones', 'Pièces détachées': 'Spare parts', 'Ordinateurs': 'Computers',
   // spec labels
   'Stockage': 'Storage', 'Batterie': 'Battery', 'Écran': 'Screen', 'Réseau': 'Network', 'Inclus': 'Included', 'Processeur': 'Processor', 'Mémoire': 'Memory',
@@ -70,7 +75,13 @@ const GLOSSARY = {
   'Bleu Alpin': 'Alpine Blue', 'Gris sidéral': 'Space Grey', 'Noir': 'Black', 'Blanc': 'White', 'Bleu': 'Blue', 'Rouge': 'Red', 'Violet': 'Purple', 'Neige': 'Snow', 'Vert': 'Green', 'Gris': 'Grey', 'Argent': 'Silver',
   // device words
   'Casque': 'Headphones', 'Enceinte': 'Speaker', 'Chargeur rapide': 'Fast charger', 'Coque silicone': 'Silicone case', 'tous modèles': 'all models', 'Verre trempé': 'Tempered glass', 'pose offerte': 'free fitting',
-  'Ventilateur': 'Fan', 'avec pavé numérique': 'with number pad',
+  'Ventilateur': 'Fan', 'Type': 'Type', 'Vitesse': 'Speed', 'Ports': 'Ports', 'Luminosité': 'Brightness', 'Portée': 'Range', 'Alimentation': 'Power supply', 'Fonctions': 'Features',
+  'Impression': 'Printing', 'Recto verso': 'Double-sided', 'Laser couleur': 'Colour laser', 'Laser noir et blanc': 'Mono laser', 'Jet d\'encre': 'Inkjet', 'Réservoirs d\'encre': 'Ink tanks',
+  'Imprimante': 'Printer', 'Imprimante multifonction': 'All-in-one printer', 'Copie, scan': 'Copy, scan', 'pages/min': 'pages/min', 'Connexion Wi-Fi': 'Wi-Fi connection',
+  'Vidéoprojecteur': 'Projector', 'Écran incurvé': 'Curved screen', 'Barre de son': 'Soundbar', 'caisson de basses': 'subwoofer', 'Micro': 'Microphone', 'micro-cravate': 'lavalier mic',
+  'Routeur': 'Router', 'Point d\'accès': 'Access point', 'Modem 4G': '4G modem', 'Onduleur': 'UPS', 'Unité centrale': 'Desktop tower', 'Tout-en-un': 'All-in-one', 'Contrôleur': 'Controller',
+  'administrable': 'managed', 'non administrable': 'unmanaged', 'plafond': 'ceiling', 'intérieur': 'indoor', 'extérieur': 'outdoor', 'appareils': 'devices', 'Cartouche': 'Cartridge', 'toner': 'toner',
+  'Heures de lampe': 'Lamp hours', 'heures': 'hours', 'autonomie': 'runtime', 'prises': 'outlets', 'Pied et câble XLR': 'Stand and XLR cable', 'Bras articulé': 'Boom arm', 'sans fil': 'wireless', 'avec pavé numérique': 'with number pad',
 };
 const KEYS = Object.keys(GLOSSARY).sort((a, b) => b.length - a.length);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
