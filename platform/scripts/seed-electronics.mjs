@@ -16,7 +16,7 @@ const app = createApp({ dbFile: path.join(dataDir, 'teknons.db'), env, jobs: fal
 const { db, modules } = app;
 const email = 'demo@teknons.cm', password = 'demo1234';
 if (db.get('SELECT id FROM users WHERE email = ?', email)) { console.log('Demo company already exists:', email); process.exit(0); }
-const SHOP = process.env.SHOP_NAME || 'Wouri Tech Import';
+const SHOP = process.env.SHOP_NAME || 'Abundant Grace Informatique';
 const SHORT = process.env.SHOP_SHORT || SHOP;
 
 const { companyId } = createCompany(db, modules, { company: SHOP, name: 'Franck Demo', email, password, phone: '673799674' });

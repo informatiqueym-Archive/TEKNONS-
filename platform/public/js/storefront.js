@@ -33,6 +33,7 @@ const CSS = `
 .sf-bar{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:12px 16px}
 .sf-logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;line-height:1.1}.sf-logo i{width:38px;height:38px;border-radius:10px;background:var(--a);display:grid;place-items:center;font-style:normal;font-size:18px}
 .sf-logo small{display:block;font-weight:500;font-size:12px;opacity:.75}
+.sf-logo{flex:1 1 auto;min-width:0}.sf-logo span{min-width:0}@media (max-width:520px){.sf-logo{font-size:16px}}
 .sf-search{flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border-radius:12px;padding:0 12px;max-width:520px;margin-left:auto}
 .sf-search input{flex:1;border:0;background:none;color:#fff;font:inherit;padding:11px 0;outline:none;font-size:16px}.sf-search input::placeholder{color:rgba(255,255,255,.65)}
 .sf-cartbtn{position:relative;display:flex;align-items:center;gap:8px;background:var(--a);color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:700;min-height:44px}

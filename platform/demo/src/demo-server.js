@@ -64,7 +64,8 @@ export async function startServer({ wasmUrl, seedDay, onProgress = () => {} }) {
   onProgress(40);
   setSqlJs(SQL);
   let fresh = false;
-  if (saved && saved.seedDay === seedDay) setInitialBytes(saved.bytes);
+  const dataKey = seedDay + ':' + window.TK_DEMO_DB.length + ':' + window.TK_DEMO_DB.slice(-40);
+  if (saved && saved.seedDay === dataKey) setInitialBytes(saved.bytes);
   else {
     const b64 = window.TK_DEMO_DB; const raw = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     setInitialBytes(await gunzip(raw));
@@ -88,7 +89,7 @@ export async function startServer({ wasmUrl, seedDay, onProgress = () => {} }) {
   // cookies of this tab (the session), kept across reloads
   const jar = (await kv('get', 'jar')) || {};
   let saveTimer = null;
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { kv('put', 'db', { seedDay, bytes: currentDb().export() }); kv('put', 'jar', jar); }, 800); };
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { kv('put', 'db', { seedDay: dataKey, bytes: currentDb().export() }); kv('put', 'jar', jar); }, 800); };
   if (fresh) save();
 
   /** Handles one request the way core/http.js does on the server. */
