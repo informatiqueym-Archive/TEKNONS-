@@ -172,9 +172,9 @@ async function itemDialog(it) {
     onSubmit: async (v) => { const r = it ? await api.put(`/api/shop/items/${it.id}`, v) : await api.post('/api/shop/items', v); resetCatalog(); toast(L('Article enregistré', 'Product saved'), 'ok'); return r; } });
 }
 
-async function categoriesDialog() {
+export async function categoriesDialog() {
   const cats = state.shop.categories || [];
-  await dialog({ title: L('Catégories (touches de la caisse)', 'Categories (till buttons)'), submit: L('Ajouter', 'Add'), cancel: L('Fermer', 'Close'),
+  await dialog({ title: L('Catégories (caisse et boutique en ligne)', 'Categories (till and online store)'), submit: L('Ajouter', 'Add'), cancel: L('Fermer', 'Close'),
     body: `<div class="stack" style="gap:8px">${cats.map((c) => `<div class="row" style="flex-wrap:nowrap"><input class="in" data-cat="${c.id}" value="${esc(c.name)}"><input type="color" class="in" data-col="${c.id}" value="${esc(c.color || '#0B8AC9')}" style="width:56px;padding:4px"></div>`).join('')}
       <div class="row" style="flex-wrap:nowrap;margin-top:8px"><input class="in" name="name" placeholder="${L('Nouvelle catégorie', 'New category')}"><input type="color" class="in" name="color" value="#0B8AC9" style="width:56px;padding:4px"></div></div>`,
     onOpen: (d) => d.querySelectorAll('[data-cat],[data-col]').forEach((el) => el.addEventListener('change', () => {

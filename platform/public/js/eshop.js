@@ -3,6 +3,7 @@
 import { api } from './api.js';
 import { state, L, esc, money, num, dt, qs, icon, can, canAny, table, field, dialog, toast, showError, confirmDlg } from './ui.js';
 import { resetCatalog } from './pos.js';
+import { categoriesDialog } from './shop.js';
 import { CONDITIONS, GRADES, DEFECTS, DEFECT_GROUPS, conditionLine } from './eshop-terms.js';
 
 export const routes = [];
@@ -140,8 +141,9 @@ R('/web/order/:id', async (ctx) => {
 
 // ---------------- Articles online ----------------
 R('/web/items', async (ctx) => {
+  setTimeout(() => document.getElementById('cats')?.addEventListener('click', () => categoriesDialog().then(() => ctx.rerender())));
   ctx.title(L('Articles en ligne', 'Online products'));
-  ctx.actions(`<a class="btn" href="#boutique">${icon('eye')}<span class="hide-m">${L('Voir la boutique', 'View store')}</span></a><a class="btn" href="#/web/import">${icon('download')}<span class="hide-m">${L('Importer (Excel)', 'Import (Excel)')}</span></a><a class="btn primary" href="#/web/item/new">${icon('plus')}<span class="hide-m">${L('Nouvel article', 'New product')}</span></a>`);
+  ctx.actions(`<a class="btn" href="#boutique">${icon('eye')}<span class="hide-m">${L('Voir la boutique', 'View store')}</span></a>${can('stock') || can('settings') ? `<button class="btn" id="cats" type="button">${icon('tag')}<span class="hide-m">${L('Catégories', 'Categories')}</span></button>` : ''}<a class="btn" href="#/web/import">${icon('download')}<span class="hide-m">${L('Importer (Excel)', 'Import (Excel)')}</span></a><a class="btn primary" href="#/web/item/new">${icon('plus')}<span class="hide-m">${L('Nouvel article', 'New product')}</span></a>`);
   const rows = await api.get('/api/shop/web/items');
   const edit = canAny('stock', 'settings');
   const q = (ctx.query.q || '').toLowerCase(); const f = ctx.query.f || '';
