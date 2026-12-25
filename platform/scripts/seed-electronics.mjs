@@ -20,8 +20,8 @@ const SHOP = process.env.SHOP_NAME || 'Abundant Grace Informatique';
 const SHORT = process.env.SHOP_SHORT || SHOP;
 
 const { companyId } = createCompany(db, modules, { company: SHOP, name: 'Franck Demo', email, password, phone: '673799674' });
-db.run(`UPDATE companies SET legal_form = 'Ets', niu = 'P012345678901K', rccm = 'RC/DLA/2021/A/1187', address = 'Rue Joss, Akwa', city = 'Douala', phone = '+237 673 799 674',
-  momo_number = '673 799 674', om_number = '691 23 45 67', invoice_footer = ? WHERE id = ?`, `${SHOP} · Akwa, Douala · Garantie sur tous nos appareils`, companyId);
+db.run(`UPDATE companies SET legal_form = 'Ets', niu = 'P012345678901K', rccm = 'RC/DLA/2021/A/1187', address = 'Bonabéri', city = 'Douala', phone = '+237 673 799 674',
+  momo_number = '673 799 674', om_number = '691 23 45 67', invoice_footer = ? WHERE id = ?`, `${SHOP} · Bonabéri, Douala · Garantie sur tous nos appareils`, companyId);
 for (const [name, mail, role] of [['Grâce Caissière', 'caisse@teknons.cm', 'cashier'], ['Nadège Gérante', 'gerant@teknons.cm', 'manager'], ['Ibrahim Magasinier', 'stock@teknons.cm', 'storekeeper'], ['Aline Comptable', 'compta@teknons.cm', 'accountant']]) {
   db.run('INSERT INTO users (company_id, name, email, password_hash, role, created_at) VALUES (?,?,?,?,?,?)', companyId, name, mail, hashPassword(password), role, now());
 }
@@ -43,7 +43,7 @@ const login = (mail) => post('/api/auth/login', { email: mail, password });
 await login(email);
 const meta = await get('/api/shop/meta');
 const shopStore = meta.stores[0];
-await put(`/api/shop/stores/${shopStore.id}`, { name: `${SHORT} Akwa`, address: 'Rue Joss, Akwa, Douala', phone: '673 799 674' });
+await put(`/api/shop/stores/${shopStore.id}`, { name: `${SHORT} Bonabéri`, address: 'Bonabéri, Douala', phone: '673 799 674' });
 await put('/api/shop/settings', { manager_pin: '2580', points_per_amount: 5000, point_value: 50, min_points_redeem: 100, max_discount_pct: 5,
   receipt_footer: 'Garantie selon l\'étiquette, sur présentation de ce ticket. Échange sous 7 jours si défaut constaté. WhatsApp : 673 799 674' });
 await put('/api/shop/web/settings', { enabled: true, store_id: shopStore.id,
@@ -51,7 +51,7 @@ await put('/api/shop/web/settings', { enabled: true, store_id: shopStore.id,
   about_en: 'Every device is checked in our workshop before it goes on sale: battery, screen, cameras, network. You see the real condition, every defect and the warranty on each listing.',
   hours_en: 'Monday to Saturday, 8:30 am – 7:30 pm', tagline: 'Téléphones, ordinateurs et électronique d\'occasion importés des USA et d\'Europe. Testés, garantis, livrés à Douala.',
   about: 'Chaque appareil est contrôlé dans notre atelier avant la mise en vente : batterie, écran, caméras, réseau. Vous voyez l\'état réel et la garantie sur chaque fiche.',
-  whatsapp: '237673799674', pickup_address: 'Rue Joss, Akwa (face à la pharmacie du Centre), Douala', city: 'Douala', delivery_fee_city: 1500, delivery_fee_other: 5000, cod: true, hours: 'Lundi à samedi, 8 h 30 – 19 h 30' });
+  whatsapp: '237673799674', pickup_address: 'Bonabéri, Douala', city: 'Douala', delivery_fee_city: 1500, delivery_fee_other: 5000, cod: true, hours: 'Lundi à samedi, 8 h 30 – 19 h 30' });
 
 const sup = {};
 for (const [k, name, phone, city] of [['usa', 'TechSource USA (Atlanta)', '+1 404 555 0142', 'Atlanta'], ['eu', 'EuroRefurb (Bruxelles)', '+32 2 555 01 88', 'Bruxelles'], ['local', 'Grossiste Accessoires Akwa', '699 11 22 33', 'Douala']]) {

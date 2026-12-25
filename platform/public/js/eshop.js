@@ -28,6 +28,7 @@ export function nav(item) {
   return `<h6>${L('Boutique en ligne', 'Online store')}</h6>
   ${item('/web/orders', 'truck', 'Commandes en ligne', 'Online orders', canAny('pos', 'sales', 'read'))}
   ${item('/web/items', 'tag', 'Articles en ligne', 'Online products', canAny('stock', 'settings', 'read'))}
+  ${item('/web/import', 'download', 'Importer des articles', 'Import products', can('stock') || can('settings'))}
   ${item('/web/messages', 'star', 'Avis, questions et offres', 'Reviews, questions & offers', canAny('pos', 'sales', 'read'))}
   ${item('/web/promos', 'percent', 'Promotions en ligne', 'Online promotions', can('settings'))}
   ${item('/web/settings', 'gear', 'Réglages de la boutique', 'Store settings', can('settings'))}
@@ -131,7 +132,7 @@ R('/web/order/:id', async (ctx) => {
 // ---------------- Articles online ----------------
 R('/web/items', async (ctx) => {
   ctx.title(L('Articles en ligne', 'Online products'));
-  ctx.actions(`<a class="btn" href="#boutique">${icon('eye')}<span class="hide-m">${L('Voir la boutique', 'View store')}</span></a><a class="btn primary" href="#/web/item/new">${icon('plus')}<span class="hide-m">${L('Nouvel article', 'New product')}</span></a>`);
+  ctx.actions(`<a class="btn" href="#boutique">${icon('eye')}<span class="hide-m">${L('Voir la boutique', 'View store')}</span></a><a class="btn" href="#/web/import">${icon('download')}<span class="hide-m">${L('Importer (Excel)', 'Import (Excel)')}</span></a><a class="btn primary" href="#/web/item/new">${icon('plus')}<span class="hide-m">${L('Nouvel article', 'New product')}</span></a>`);
   const rows = await api.get('/api/shop/web/items');
   const edit = canAny('stock', 'settings');
   const q = (ctx.query.q || '').toLowerCase(); const f = ctx.query.f || '';
@@ -241,6 +242,116 @@ R('/web/item/:id', async (ctx) => {
       if (isNew) location.hash = `#/web/item/${id}`; else ctx.rerender();
     } catch (err) { showError(err); }
   });
+});
+
+
+// ---------------- Bulk import from Excel ----------------
+// The owner copies the rows of his Excel list (or a CSV file) and pastes them:
+// every row becomes an article in stock and on the online store.
+const IMP_COLS = [
+  ['name', ['nom', 'article', 'name', 'désignation', 'designation'], 'Nom', 'Name', 'iPhone 12 64 Go – Noir'],
+  ['category', ['catégorie', 'categorie', 'category', 'rayon'], 'Catégorie', 'Category', 'Smartphones'],
+  ['brand', ['marque', 'brand'], 'Marque', 'Brand', 'Apple'],
+  ['condition', ['état', 'etat', 'condition'], 'État', 'Condition', 'Reconditionné'],
+  ['price', ['prix', 'prix de vente', 'price'], 'Prix', 'Price', '185000'],
+  ['new_price', ['prix neuf', 'prix barré', 'new price'], 'Prix neuf', 'New price', '450000'],
+  ['purchase', ['prix d\'achat', 'achat', 'cost'], 'Prix d\'achat', 'Cost', '120000'],
+  ['qty', ['quantité', 'quantite', 'qté', 'qte', 'qty', 'stock'], 'Quantité', 'Quantity', '2'],
+  ['origin', ['provenance', 'origine', 'origin'], 'Provenance', 'Origin', 'USA'],
+  ['warranty', ['garantie', 'warranty'], 'Garantie (mois)', 'Warranty (months)', '6'],
+  ['barcode', ['imei', 'série', 'serie', 'code-barres', 'code barres', 'barcode'], 'IMEI', 'IMEI', ''],
+  ['description', ['description', 'avis', 'notes', 'défauts', 'defauts'], 'Description', 'Description', 'Batterie 88 %, petite rayure au dos'],
+];
+const normTxt = (v) => String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const condOf = (v) => { const t = normTxt(v); if (!t) return 'occasion'; if (/^(neuf|new)/.test(t)) return 'neuf'; if (/recond|refurb/.test(t)) return 'reconditionne'; if (/piece|part|hs|panne/.test(t)) return 'pieces'; if (/occas|used|seconde/.test(t)) return 'occasion'; return null; };
+const numOf = (v) => { const t = String(v ?? '').replace(/[\s\u00a0\u202f]|fcfa|xaf/gi, '').replace(',', '.'); return t === '' ? 0 : Number(t); };
+function parseTable(text) {
+  const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
+  if (!lines.length) return [];
+  const sep = lines[0].includes('\t') ? '\t' : (lines[0].split(';').length >= lines[0].split(',').length ? ';' : ',');
+  const split = (l) => { const out = []; let cur = ''; let q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === sep) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map((x) => x.trim()); };
+  return lines.map(split);
+}
+R('/web/import', async (ctx) => {
+  ctx.title(L('Importer des articles', 'Import products'));
+  ctx.actions(`<a class="btn" href="#/web/items">${L('Articles en ligne', 'Online products')}</a>`);
+  const cats = state.shop?.categories || [];
+  const head = IMP_COLS.map((c) => L(c[2], c[3]));
+  const sample = IMP_COLS.map((c) => c[4]);
+  ctx.el.innerHTML = `<div class="card"><h3 style="margin-top:0">${L('Mettre tout votre stock en ligne en une fois', 'Put your whole stock online at once')}</h3>
+    <ol class="muted" style="margin:0 0 12px;padding-left:20px;line-height:1.7">
+      <li>${L('Téléchargez le modèle et ouvrez-le dans Excel, ou utilisez votre propre liste.', 'Download the template and open it in Excel, or use your own list.')}</li>
+      <li>${L('Une ligne par article : nom, catégorie, marque, état, prix, quantité…', 'One row per product: name, category, brand, condition, price, quantity…')}</li>
+      <li>${L('Sélectionnez les lignes dans Excel (avec les titres), copiez, collez ci-dessous.', 'Select the rows in Excel (with the headings), copy, and paste below.')}</li></ol>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" id="tpl" type="button">${icon('download')}${L('Télécharger le modèle Excel', 'Download the Excel template')}</button>
+      <label class="btn">${icon('plus')}${L('Ouvrir un fichier CSV', 'Open a CSV file')}<input type="file" accept=".csv,.txt,text/csv" id="csvf" hidden></label>
+      <button class="btn" id="ex" type="button">${L('Remplir avec un exemple', 'Fill with an example')}</button></div>
+    <textarea id="paste" rows="8" style="width:100%;font-family:ui-monospace,monospace;font-size:13px" placeholder="${esc(head.join('\t'))}"></textarea>
+    <p class="muted sm">${L('Colonnes reconnues', 'Recognised columns')} : ${head.map(esc).join(', ')}. ${L('État : Neuf, Reconditionné, Occasion ou Pour pièces. Les photos et les défauts s\'ajoutent ensuite sur chaque fiche.', 'Condition: New, Refurbished, Used or For parts. Photos and defects are added afterwards on each product card.')}</p></div>
+    <div id="prev"></div>`;
+  const ta = ctx.el.querySelector('#paste'); const prev = ctx.el.querySelector('#prev');
+  let rows = [];
+  const draw = () => {
+    const t = parseTable(ta.value);
+    if (t.length < 2) { prev.innerHTML = ''; rows = []; return; }
+    const hdr = t[0].map(normTxt);
+    const idx = Object.fromEntries(IMP_COLS.map(([k, names]) => [k, hdr.findIndex((h) => names.some((n) => h === normTxt(n) || h.startsWith(normTxt(n))))]));
+    if (idx.name < 0 || idx.price < 0) { prev.innerHTML = `<div class="card" style="border-color:var(--red)"><b>${L('Il manque la ligne de titres avec au moins « Nom » et « Prix ».', 'The heading row with at least "Name" and "Price" is missing.')}</b></div>`; rows = []; return; }
+    const get = (r, k) => (idx[k] >= 0 ? r[idx[k]] || '' : '');
+    rows = t.slice(1).map((r, i) => {
+      const catTxt = normTxt(get(r, 'category'));
+      const cat = catTxt ? cats.find((c) => normTxt(c.name) === catTxt) || cats.find((c) => normTxt(c.name).startsWith(catTxt) || catTxt.startsWith(normTxt(c.name).slice(0, 5))) : null;
+      const o = { line: i + 2, name: get(r, 'name'), cat, catTxt: get(r, 'category'), brand: get(r, 'brand'), condition: condOf(get(r, 'condition')), condTxt: get(r, 'condition'),
+        price: numOf(get(r, 'price')), new_price: numOf(get(r, 'new_price')), purchase: numOf(get(r, 'purchase')), qty: get(r, 'qty') === '' ? 1 : numOf(get(r, 'qty')),
+        origin: get(r, 'origin'), warranty: get(r, 'warranty') === '' ? 3 : numOf(get(r, 'warranty')), barcode: get(r, 'barcode'), description: get(r, 'description') };
+      o.err = !o.name ? L('nom vide', 'no name') : !(o.price > 0) ? L('prix manquant', 'no price') : !o.condition ? L(`état « ${o.condTxt} » inconnu`, `unknown condition "${o.condTxt}"`) : [o.qty, o.warranty, o.new_price, o.purchase].some(Number.isNaN) ? L('nombre illisible', 'unreadable number') : '';
+      o.warn = !o.err && o.catTxt && !o.cat ? L(`catégorie « ${o.catTxt} » inconnue : sans catégorie`, `unknown category "${o.catTxt}": none`) : '';
+      return o;
+    });
+    const ok = rows.filter((r) => !r.err).length;
+    prev.innerHTML = `<div class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b>${ok} ${L('article(s) prêt(s)', 'product(s) ready')}</b>${rows.length - ok ? `<span class="pill bad">${rows.length - ok} ${L('ligne(s) à corriger', 'row(s) to fix')}</span>` : ''}
+      <span style="margin-left:auto"></span><label class="check"><input type="checkbox" id="pub" checked> ${L('Mettre en ligne tout de suite', 'Put online right away')}</label>
+      <button class="btn primary" id="go" ${ok ? '' : 'disabled'}>${icon('download')}${L(`Importer ${ok} article(s)`, `Import ${ok} product(s)`)}</button></div>
+      ${table({ columns: [
+        { label: L('Ligne', 'Row'), render: (r) => r.line }, { label: L('Nom', 'Name'), render: (r) => esc(r.name) },
+        { label: L('Catégorie', 'Category'), hideM: true, render: (r) => (r.cat ? esc(r.cat.name) : `<span class="muted">${esc(r.catTxt || '—')}</span>`) },
+        { label: L('État', 'Condition'), render: (r) => esc(r.condition ? condName(r.condition) : r.condTxt) },
+        { label: L('Prix', 'Price'), cls: 'num', render: (r) => money(r.price) }, { label: L('Qté', 'Qty'), cls: 'num', render: (r) => num(r.qty) },
+        { label: '', render: (r) => (r.err ? `<span class="pill bad">${esc(r.err)}</span>` : r.warn ? `<span class="pill warn">${esc(r.warn)}</span>` : '<span class="pill ok">OK</span>') }], rows })}</div>`;
+    prev.querySelector('#go').onclick = run;
+  };
+  const run = async () => {
+    const todo = rows.filter((r) => !r.err); const btn = prev.querySelector('#go'); btn.disabled = true;
+    const pub = prev.querySelector('#pub').checked;
+    let store = null; try { store = (await api.get('/api/shop/web/settings')).store_id; } catch { /* no stock */ }
+    let done = 0; const fails = [];
+    for (const r of todo) {
+      btn.textContent = `${L('Import', 'Importing')} ${done + 1} / ${todo.length}…`;
+      try {
+        const created = await api.post('/api/shop/items', { name: r.name, category_id: r.cat?.id || null, retail_price: r.price, purchase_price: r.purchase || 0, barcode: r.barcode || undefined, generate_barcode: !r.barcode, unit: 'u', min_stock: 0 });
+        if (r.qty > 0 && store) await api.post('/api/shop/stock/adjust', { store_id: store, product_id: created.id, kind: 'receipt', qty: r.qty, unit_cost: r.purchase || 0, note: L('Import Excel', 'Excel import') });
+        await api.put(`/api/shop/web/items/${created.id}`, { published: pub, featured: false, brand: r.brand, condition: r.condition, grade: ['occasion', 'reconditionne'].includes(r.condition) ? 'tres_bon' : '', defects: [], defects_note: '', origin: r.origin, warranty_months: r.warranty || 0, new_price: r.new_price || 0, description: r.description, description_en: '', specs: [], photos: [] });
+        done++;
+      } catch (err) { fails.push(`${L('ligne', 'row')} ${r.line} (${r.name}) : ${err.message}`); }
+    }
+    resetCatalog?.();
+    toast(L(`${done} article(s) importé(s)`, `${done} product(s) imported`), done ? 'ok' : 'bad');
+    if (fails.length) prev.insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:var(--red)"><b>${L('Non importés', 'Not imported')}</b><br>${fails.map(esc).join('<br>')}</div>`);
+    else location.hash = '#/web/items?f=nophoto';
+  };
+  ta.addEventListener('input', draw);
+  ctx.el.querySelector('#ex').onclick = () => {
+    ta.value = [head, ['Imprimante HP LaserJet Pro M404dn', 'Imprimantes et scanners', 'HP', 'Reconditionné', '145000', '320000', '95000', '3', 'USA', '6', '', 'Recto-verso, réseau, toner 70 %'],
+      ['Routeur TP-Link Archer AX55', 'Routeurs et modems', 'TP-Link', 'Neuf', '48000', '', '30000', '5', 'Europe', '12', '', 'Wi-Fi 6, dans sa boîte'],
+      ['Dell OptiPlex 7070 i7', 'Ordinateurs de bureau', 'Dell', 'Occasion', '175000', '650000', '110000', '2', 'USA', '3', '', '16 Go, SSD 512 Go'],
+      ['MacBook Air 2017 (carte mère HS)', 'Ordinateurs portables', 'Apple', 'Pour pièces', '45000', '', '20000', '1', 'Europe', '0', '', 'Ne démarre pas, écran et clavier bons']].map((r) => r.join('\t')).join('\n');
+    draw();
+  };
+  ctx.el.querySelector('#tpl').onclick = () => {
+    const csv = '\ufeff' + [head, sample].map((r) => r.map((c) => (/[;"\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'modele-articles.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  ctx.el.querySelector('#csvf').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; ta.value = (await f.text()).replace(/^\ufeff/, ''); draw(); };
 });
 
 // ---------------- Settings ----------------
