@@ -176,6 +176,15 @@ const CSS = `
 .mk-sum{background:#fff;border-radius:var(--r);padding:16px;position:sticky;top:90px}.mk-sum .r2{display:flex;justify-content:space-between;padding:4px 0;gap:10px}.mk-sum .tot{font-size:21px;font-weight:800;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
 .mk-days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.mk-days button{flex:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;min-width:78px;text-align:center;line-height:1.2}
 .mk-days button b{display:block;font-size:15px}.mk-days button small{color:var(--mut);font-size:12px}.mk-days button.on{border-color:var(--pa);background:var(--p2);box-shadow:inset 0 0 0 1px var(--p)}
+.mk-contact{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mk-modal.chat>div{max-width:520px;width:100%;padding:16px}.mk-chat{display:flex;flex-direction:column;gap:10px;height:min(78vh,640px)}
+.mk-chat-it{display:flex;gap:10px;align-items:center;padding:8px 40px 8px 8px;border:1px solid var(--line);border-radius:12px}.mk-chat-it img{width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--bg)}.mk-chat-it b{display:block;font-size:14px;line-height:1.25}.mk-chat-it span{font-size:13px;color:var(--mut)}
+.mk-chat-msgs{flex:1;overflow-y:auto;background:var(--bg);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.mk-bub{max-width:82%;padding:8px 12px;border-radius:14px;font-size:15px;line-height:1.4;word-wrap:break-word}.mk-bub small{display:block;font-weight:700;font-size:12px;color:var(--mut)}.mk-bub time{display:block;font-size:11px;color:var(--mut);margin-top:3px;text-align:right}
+.mk-bub.out{align-self:flex-end;background:var(--p);color:var(--pt);border-bottom-right-radius:4px}.mk-bub.out time{color:#5c4300}.mk-bub.in{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+.mk-chat-sys{align-self:center;font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center;text-align:center}.mk-chat-sys svg{width:14px;height:14px}
+.mk-chat-f{display:flex;gap:8px}.mk-chat-f textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;min-height:46px;max-height:120px}.mk-chat-f .mk-btn{padding:0 16px}
+.mk-chat-note{margin:0;font-size:12px;color:var(--mut)}
 .mk-paysteps{margin:0 0 12px;padding-left:20px;display:grid;gap:8px}.mk-paysteps b{font-size:16px}.mk-copy{cursor:pointer;display:inline-flex;gap:4px;align-items:center;background:var(--p2);border-radius:8px;padding:1px 8px}.mk-copy svg{width:14px;height:14px}
 .mk-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0}.mk-steps div{text-align:center;font-size:13px;font-weight:600;color:var(--mut)}.mk-steps i{display:block;height:6px;border-radius:99px;background:#dde3ea;margin-bottom:6px}
 .mk-steps .on{color:var(--ink)}.mk-steps .on i{background:var(--p)}
@@ -236,6 +245,7 @@ const catName = (id) => tx(info.categories.find((c) => String(c.id) === String(i
 const pct = (it) => { const ref = it.was_price || (it.new_price > it.price ? it.new_price : 0); return ref > it.price ? Math.round((1 - it.price / ref) * 100) : 0; };
 const nDefects = (it) => (it.defects || []).filter((k) => DEFECTS[k]?.g !== 'box').length + (it.defects_note ? 1 : 0);
 const shopTxt = (k) => (lang === 'en' && info.shop[`${k}_en`]) || info.shop[k] || '';
+const itemUrl = (id) => `${location.origin}${location.pathname}#boutique/a/${id}`;
 const waLink = (text) => `https://wa.me/${String(info.shop.whatsapp || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 const stars = (r) => `<span class="mk-stars">${[1, 2, 3, 4, 5].map((k) => ic('star', r >= k - 0.25 ? 'on' : '')).join('')}</span>`;
 const condTxt = (it) => `${condLabel(it.condition, lang)}${it.grade && ['occasion', 'reconditionne'].includes(it.condition) ? ` · ${gradeLabel(it.grade, lang)}` : ''}`;
@@ -511,7 +521,8 @@ async function productPage(id, q = {}) {
         <div data-addw="${it.id}">${addBtn(it)}</div>
         <button class="mk-btn o full" id="mk-buy" ${it.available > 0 ? '' : 'disabled'}>${T('Acheter maintenant', 'Buy now')}</button>
         ${canOffer ? `<button class="mk-btn line full" id="mk-offer">${ic('tag')}${T('Faire une offre de prix', 'Make a price offer')}</button>` : ''}
-        ${s.whatsapp ? `<a class="mk-btn wa full" target="_blank" rel="noopener" href="${waLink(T(`Bonjour, je suis intéressé(e) par « ${it.name} » à ${money(it.price)}. Est-il toujours disponible ?`, `Hello, I am interested in "${name}" at ${money(it.price)}. Is it still available?`))}">${ic('wa')}WhatsApp</a>` : ''}</div>
+        <div class="mk-contact"><button class="mk-btn line" type="button" id="mk-chat">${ic('chat')}${T('Écrire', 'Message')}</button>${s.phone ? `<a class="mk-btn line" id="mk-call" href="tel:${esc(String(s.phone).replace(/[^\d+]/g, ''))}">${ic('phone')}${T('Appeler', 'Call')}</a>` : ''}</div>
+        ${s.whatsapp ? `<a class="mk-btn wa full" id="mk-wa" target="_blank" rel="noopener" href="${waLink(T(`Bonjour, je suis intéressé(e) par « ${it.name} » à ${money(it.price)}. Est-il toujours disponible ?`, `Hello, I am interested in "${name}" at ${money(it.price)}. Is it still available?`) + `\n${itemUrl(it.id)}`)}">${ic('wa')}WhatsApp</a>` : ''}</div>
         <div class="mk-panel"><div class="mk-li">${ic('truck')}<span><b>${T(`Livraison à ${s.city}`, `Delivery in ${s.city}`)} : ${money(s.delivery_fee_city)}</b><br>${T('Tous les quartiers, le jour et à l\'heure que vous choisissez', 'Every area, on the day and time you choose')}</span></div>
           <div class="mk-li">${ic('pin')}<span>${T('Retrait gratuit en boutique', 'Free pickup in store')}<br><small style="color:var(--mut)">${esc(s.pickup_address || '')}</small></span></div>
           ${it.warranty_months ? `<div class="mk-li">${ic('shield')}<span>${T(`Garantie ${it.warranty_months} mois en boutique`, `${it.warranty_months}-month warranty in store`)}</span></div>` : ''}
@@ -519,7 +530,7 @@ async function productPage(id, q = {}) {
     <div class="mk-tabs" id="mk-tabs">${[['desc', T('Description', 'Description')], ['specs', T('Caractéristiques', 'Specifications')], ['rev', `${T('Avis', 'Reviews')} <small>${it.reviews || ''}</small>`], ['qa', `${T('Questions et offres', 'Questions and offers')} <small>${it.comments || ''}</small>`]].map(([k, l]) => `<button type="button" data-tab="${k}" class="${tabsel === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="mk-tab"></div>
     ${related.length ? `<section class="mk-sec" style="margin-top:26px"><div class="mk-sech"><h2>${T('Articles similaires', 'Similar items')}</h2></div><div class="mk-row">${related.map(card).join('')}</div></section>` : ''}`,
-  { bar: `<div class="mk-buybar"><div><b style="font-size:19px">${money(it.price)}</b>${it.was_price ? `<br><s style="color:var(--mut);font-size:12px">${money(it.was_price)}</s>` : ''}</div>${canOffer ? `<button class="mk-btn line sm" id="mk-offer2" style="flex:none">${T('Offre', 'Offer')}</button>` : ''}<button class="mk-btn o" id="mk-buy2" ${it.available > 0 ? '' : 'disabled'}>${T('Acheter', 'Buy')}</button></div>` });
+  { bar: `<div class="mk-buybar"><div><b style="font-size:19px">${money(it.price)}</b>${it.was_price ? `<br><s style="color:var(--mut);font-size:12px">${money(it.was_price)}</s>` : ''}</div><button class="mk-btn line sm" id="mk-chat2" style="flex:none;padding:0 12px" aria-label="${T('Écrire à la boutique', 'Message the shop')}">${ic('chat')}</button>${canOffer ? `<button class="mk-btn line sm" id="mk-offer2" style="flex:none">${T('Offre', 'Offer')}</button>` : ''}<button class="mk-btn o" id="mk-buy2" ${it.available > 0 ? '' : 'disabled'}>${T('Acheter', 'Buy')}</button></div>` });
   wireShell(); if (!q.tab) window.scrollTo(0, 0);
   const dph = it.defect_photos || [];
   const zoom = (i) => {
@@ -543,6 +554,11 @@ async function productPage(id, q = {}) {
   root.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
   root.querySelector('#mk-gorev').onclick = (e) => { e.preventDefault(); showTab('rev'); root.querySelector('#mk-tabs').scrollIntoView({ behavior: 'smooth' }); };
   const offer = () => showTab('qa').then(() => { root.querySelector('[data-kind=offer]')?.click(); root.querySelector('#mk-tabs').scrollIntoView({ behavior: 'smooth' }); });
+  const openChat = () => chatModal(it);
+  root.querySelector('#mk-chat')?.addEventListener('click', openChat); root.querySelector('#mk-chat2')?.addEventListener('click', openChat);
+  root.querySelector('#mk-call')?.addEventListener('click', () => { call('POST', `/api/store/call/${it.id}`, {}).catch(() => {}); });
+  root.querySelector('#mk-wa')?.addEventListener('click', () => { if (signedIn()) call('POST', `/api/store/chat/${it.id}`, { kind: 'whatsapp' }).catch(() => {}); });
+  if (q.chat) setTimeout(openChat, 300);
   root.querySelector('#mk-offer')?.addEventListener('click', offer); root.querySelector('#mk-offer2')?.addEventListener('click', offer);
   await showTab(tabsel);
   if (q.tab) root.querySelector('#mk-tabs').scrollIntoView();
@@ -604,6 +620,37 @@ function modal(html) {
   w.querySelector('.x').onclick = () => w.close(); w.onclick = (e) => { if (e.target === w) w.close(); };
   return w;
 }
+// ---------- Chat with the shop about one article ----------
+let chatTimer = null;
+async function chatModal(it) {
+  if (!signedIn() && !(await loginModal(T('Connectez-vous pour écrire à la boutique : elle vous répond ici et vous gardez la conversation.', 'Sign in to message the shop: it answers here and you keep the conversation.')))) return;
+  const m = modal(`<div class="mk-chat"><a class="mk-chat-it" href="#boutique/a/${it.id}"><img src="${esc(it.photo || it.photos?.[0] || '')}" alt=""><div><b>${esc(tx(it.name))}</b><span>${money(it.price)}</span></div></a>
+    <div class="mk-chat-msgs" id="mk-cm"><div class="mk-chat-sys">…</div></div>
+    <form class="mk-chat-f" id="mk-cf"><textarea name="body" rows="1" maxlength="1500" placeholder="${T('Votre message : disponibilité, état, prix…', 'Your message: availability, condition, price…')}" required></textarea><button class="mk-btn" aria-label="${T('Envoyer', 'Send')}">${ic('plane')}</button></form>
+    <p class="mk-chat-note">${T('La boutique voit l\'article dont vous parlez. Réponse en général dans l\'heure, pendant les heures d\'ouverture.', 'The shop sees which item you mean. Usually answered within the hour during opening hours.')}</p></div>`);
+  m.classList.add('chat');
+  const box = m.querySelector('#mk-cm'); let last = -1;
+  const time = (iso) => new Date(iso).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const draw = (msgs) => {
+    if (msgs.length === last) return; last = msgs.length;
+    box.innerHTML = (msgs.map((x) => x.kind === 'call' ? `<div class="mk-chat-sys">${ic('phone')} ${T('Vous avez appelé la boutique', 'You called the shop')} · ${time(x.created_at)}</div>`
+      : x.kind === 'whatsapp' ? `<div class="mk-chat-sys">${ic('wa')} ${T('Vous avez écrit sur WhatsApp', 'You wrote on WhatsApp')} · ${time(x.created_at)}</div>`
+      : `<div class="mk-bub ${x.sender === 'shop' ? 'in' : 'out'}">${x.sender === 'shop' ? `<small>${esc(info.shop.name)}</small>` : ''}${esc(x.body).replace(/\n/g, '<br>')}<time>${time(x.created_at)}${x.sender === 'customer' && x.read ? ' · ' + T('lu', 'read') : ''}</time></div>`).join(''))
+      || `<div class="mk-chat-sys">${T('Posez votre question sur cet article. La boutique vous répond ici.', 'Ask your question about this item. The shop answers here.')}</div>`;
+    box.scrollTop = box.scrollHeight;
+  };
+  const load = async () => { try { draw(await call('GET', `/api/store/chat/${it.id}`)); } catch {} };
+  await load(); clearInterval(chatTimer); chatTimer = setInterval(() => { if (!document.body.contains(m)) return clearInterval(chatTimer); load(); }, 4000);
+  const f = m.querySelector('#mk-cf'); f.body.focus();
+  f.body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } });
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const v = f.body.value.trim(); if (!v) return; const b = f.querySelector('button'); b.disabled = true;
+    try { await call('POST', `/api/store/chat/${it.id}`, { body: v }); f.body.value = ''; last = -1; await load(); } catch (x) { toast(x.message); }
+    b.disabled = false; f.body.focus();
+  };
+  const oc = m.onclose; m.onclose = () => { clearInterval(chatTimer); oc?.(); };
+}
+
 function loginModal(why = '') {
   return new Promise((resolve) => {
     let phone = ls.get('tk:store:me', {}).phone || ''; let done = false;
@@ -654,7 +701,8 @@ async function accountPage(tab) {
   }
   root.innerHTML = shell('<div class="mk-empty">…</div>', { active: 'acc' }); wireShell();
   let d; try { d = await call('GET', '/api/store/me'); } catch { ls.del(TOKEN_KEY); await loadInfo(); return route(); }
-  const tabs = [['commandes', 'box', T('Mes commandes', 'My orders'), d.orders.length], ['favoris', 'heart', T('Favoris', 'Favourites'), d.favorites.length], ['offres', 'tag', T('Mes offres', 'My offers'), d.offers.length], ['profil', 'user', T('Mon profil', 'My profile')]];
+  let chats = []; try { chats = await call('GET', '/api/store/chat'); } catch {}
+  const tabs = [['commandes', 'box', T('Mes commandes', 'My orders'), d.orders.length], ['favoris', 'heart', T('Favoris', 'Favourites'), d.favorites.length], ['offres', 'tag', T('Mes offres', 'My offers'), d.offers.length], ['messages', 'chat', T('Messages', 'Messages'), chats.filter((c) => c.unread).length || chats.length], ['profil', 'user', T('Mon profil', 'My profile')]];
   const when = (iso) => new Date(iso).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
   const stl = { pending: T('En attente', 'Pending'), accepted: T('Acceptée : prix réservé', 'Accepted: price reserved'), refused: T('Refusée', 'Declined'), used: T('Utilisée', 'Used') };
   let body = '';
@@ -663,6 +711,8 @@ async function accountPage(tab) {
   else if (tab === 'favoris') body = d.favorites.length ? `<div class="mk-grid">${d.favorites.map(card).join('')}</div>` : `<div class="mk-empty">${ic('heart')}<p>${T('Aucun favori.', 'No favourites.')}</p></div>`;
   else if (tab === 'offres') body = d.offers.map((o) => `<a class="mk-ord" href="#boutique/a/${o.product_id}"><div style="flex:1;min-width:200px"><b>${esc(tx(o.name))}</b><div style="font-size:14px;color:var(--mut)">${when(o.created_at)}${o.reply ? ` · « ${esc(o.reply)} »` : ''}</div></div>
       <span class="mk-pill ${o.offer_status === 'refused' ? 'r' : o.offer_status === 'pending' ? 'o' : 'ok'}">${stl[o.offer_status]}</span><b>${money(o.offer_price)}</b></a>`).join('') || `<div class="mk-empty">${ic('tag')}<p>${T('Faites une offre de prix depuis la fiche d\'un article d\'occasion.', 'Make a price offer from a used item\'s page.')}</p></div>`;
+  else if (tab === 'messages') body = chats.map((c) => `<a class="mk-ord" href="#boutique/a/${c.product_id}?chat=1"><img src="${esc(c.photo)}" alt="" style="width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--bg)"><div style="flex:1;min-width:180px"><b>${esc(tx(c.name))}</b><div style="font-size:14px;color:var(--mut)">${c.last.sender === 'shop' ? esc(info.shop.name) + ' : ' : ''}${c.last.kind === 'call' ? T('Appel', 'Call') : c.last.kind === 'whatsapp' ? 'WhatsApp' : esc(c.last.body.slice(0, 90))}</div></div>
+      ${c.unread ? `<span class="mk-pill o">${c.unread} ${T('nouveau(x)', 'new')}</span>` : ''}${ic('next')}</a>`).join('') || `<div class="mk-empty">${ic('chat')}<p>${T('Écrivez à la boutique depuis la fiche d\'un article : bouton « Écrire ».', 'Message the shop from an item page: "Message" button.')}</p></div>`;
   else body = `<div class="mk-panel" style="max-width:520px"><form class="mk-form" id="mk-pf"><label>${T('Nom', 'Name')}<input name="name" value="${esc(d.customer.name)}"></label><label>${T('Téléphone', 'Phone')}<input value="${esc(d.customer.phone)}" readonly></label>
       <label>E-mail<input name="email" type="email" value="${esc(d.customer.email || '')}"></label>${d.customer.points ? `<p style="margin:0">${T('Points fidélité', 'Loyalty points')} : <b>${d.customer.points}</b></p>` : ''}<button class="mk-btn">${T('Enregistrer', 'Save')}</button></form>
       <button class="mk-btn ghost full" id="mk-lo" style="margin-top:12px">${ic('logout')}${T('Se déconnecter', 'Sign out')}</button></div>`;

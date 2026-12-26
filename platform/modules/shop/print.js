@@ -3,6 +3,7 @@
 // purchase order. Opened in a new tab, printed or saved as PDF.
 import { fcfa } from '../../core/format.js';
 import { barcodeSvg } from '../../public/js/barcode.js';
+import { qrSvg } from '../../public/js/qr.js';
 import { PAY_METHODS } from './sales.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,7 +65,8 @@ export function renderReceipt(company, s, { autoPrint = false, settings = {} } =
 }
 
 /** A4 sheet of shelf labels (3 × 8). items: [{ name, barcode, retail_price, wholesale_price, unit, by_weight, promo }] */
-export function renderLabels(company, items, { autoPrint = false } = {}) {
+export function renderLabels(company, items, { autoPrint = false, kind = 'barcode' } = {}) {
+  if (kind === 'qr') return renderQrLabels(company, items, { autoPrint });
   const cells = items.map((it) => `<div class="lb">
     <div class="nm">${esc(it.name)}</div>
     <div class="pr">${n(it.promo_price ?? it.retail_price)}<small> FCFA${it.by_weight ? '/kg' : ''}</small></div>
@@ -79,6 +81,24 @@ export function renderLabels(company, items, { autoPrint = false } = {}) {
   .old{font-size:10px;text-decoration:line-through;color:#6B7A90}.ws{font-size:9.5px;color:#0B5F8C}.cd{font-size:9px;line-height:1.2;color:#7a3d00;max-height:2.4em;overflow:hidden}.lb>*{flex:none}.lb>.bc{margin-top:auto;flex:1 1 0;min-height:7mm;display:flex;align-items:flex-end}.bc svg{height:100%;max-height:13mm;width:auto;max-width:100%}.co{position:absolute;right:3mm;top:2mm;font-size:7px;color:#8796AB;display:none}
   @media print{.sheet{margin:0;padding:6mm 4mm}@page{size:A4;margin:0}}`;
   return page('Étiquettes', css, `<div class="sheet">${cells}</div>`, autoPrint);
+}
+
+/** Same A4 sheet, with a QR code instead of the barcode: for used goods that have
+ * no barcode of their own. The QR holds the article's code, read by the till camera or a 2D scanner. */
+function renderQrLabels(company, items, { autoPrint }) {
+  const cells = items.map((it) => `<div class="lb">
+    <div class="qr">${it.barcode ? qrSvg(it.barcode, { size: '100%', margin: 1 }) : ''}</div>
+    <div class="tx"><div class="nm">${esc(it.name)}</div>
+    <div class="pr">${n(it.promo_price ?? it.retail_price)}<small> FCFA</small></div>
+    ${it.condition_line ? `<div class="cd">${esc(it.condition_line)}${it.warranty_months ? ` · Garantie ${it.warranty_months} mois` : ''}</div>` : ''}
+    <div class="code">${esc(it.barcode || '')}</div><div class="co">${esc(company.name)}</div></div></div>`).join('');
+  const css = `.sheet{width:210mm;margin:12px auto;background:#fff;padding:8mm 6mm;display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+  .lb{border:1px dashed #9BB0C8;height:34.6mm;padding:2mm 2.5mm;display:flex;gap:2mm;overflow:hidden;align-items:center}
+  .qr{width:28mm;height:28mm;flex:none}.qr svg{width:100%;height:100%;display:block}.tx{flex:1;min-width:0;display:flex;flex-direction:column;height:100%;justify-content:center}
+  .nm{font-weight:700;font-size:10.5px;line-height:1.2;max-height:3.6em;overflow:hidden}.pr{font-size:17px;font-weight:800;color:#0A2540;line-height:1.1;margin-top:1mm}.pr small{font-size:9px}
+  .cd{font-size:8.5px;line-height:1.2;color:#7a3d00;max-height:2.4em;overflow:hidden;margin-top:.5mm}.code{font:9px ui-monospace,monospace;margin-top:.8mm;color:#333}.co{font-size:8px;color:#6B7A90}
+  @media print{.sheet{margin:0;padding:6mm 4mm}@page{size:A4;margin:0}}`;
+  return page('Étiquettes QR', css, `<div class="sheet">${cells}</div>`, autoPrint);
 }
 
 export function renderZReport(company, sum, { autoPrint = false } = {}) {

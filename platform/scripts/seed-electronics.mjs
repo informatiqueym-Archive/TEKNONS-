@@ -429,12 +429,30 @@ for (const [name, phone, n, price, body, status, reply] of OFFERS) {
 for (const [phone, names] of [['693445566', ['MacBook Pro 2019', 'iPhone 13 Pro', 'Vidéoprojecteur Epson']], ['698776655', ['PlayStation 5', 'iPhone 12']]]) {
   for (const n of names) { const it = itemBy(n); if (it) await sc('POST', `/api/store/favorites/${it.id}`, { on: true }, tokens[phone]); }
 }
+// Customer chats about one article (the shop sees which item each one is about)
+const pid = (phone) => db.get("SELECT id FROM partners WHERE company_id = ? AND substr(REPLACE(REPLACE(phone, ' ', ''), '+', ''), -9) = ?", companyId, phone.slice(-9)).id;
+for (const [name, phone, item, msgs, minsAgo] of [
+  ['Arlette Mbida', '691445566', 'MacBook Air M1', [['c', 'Bonsoir, le MacBook Air M1 est toujours disponible ? La batterie tient combien de temps ?'], ['s', 'Bonsoir Arlette, oui il est disponible. Batterie à 91 %, environ 12 h en bureautique. Vous pouvez passer le voir à Bonabéri.'], ['c', 'Merci, je passe samedi matin.']], 300],
+  ['Junior Fotso', '677556644', 'Imprimante multifonction HP', [['c', 'Elle imprime en couleur ? Vous livrez à Makepe ?'], ['call', '']], 25],
+  ['Grace Ngo', '655778899', 'iPhone 12', [['c', 'Bonjour, je peux voir la rayure de l\'écran de plus près ?']], 8],
+]) {
+  const tk = await account(name, phone); const it = byName(item);
+  for (const [who, body] of msgs) {
+    if (who === 'c') await sc('POST', `/api/store/chat/${it.id}`, { body }, tk);
+    else if (who === 'call') await sc('POST', `/api/store/call/${it.id}`, {}, tk);
+    else await post(`/api/shop/web/chats/${pid(phone)}/${it.id}`, { body });
+  }
+  const t0 = Date.now() - minsAgo * 60e3;
+  db.all('SELECT id FROM shop_web_chat WHERE product_id = ? AND partner_id = ? ORDER BY id', it.id, pid(phone))
+    .forEach((m, i) => db.run('UPDATE shop_web_chat SET created_at = ?, read_at = CASE WHEN sender = \'customer\' AND ? = 0 THEN ? ELSE read_at END WHERE id = ?', new Date(t0 + i * 6 * 60e3).toISOString(), minsAgo < 60 ? 1 : 0, new Date(t0 + i * 6 * 60e3 + 60e3).toISOString(), m.id));
+}
 db.run('DELETE FROM shop_web_sessions WHERE company_id = ?', companyId);
 // Only what still needs the team stays unread: new orders, pending offers, unanswered questions, low stock
 db.run('UPDATE alerts SET read = 1 WHERE company_id = ?', companyId);
 db.run("UPDATE alerts SET read = 0 WHERE company_id = ? AND kind = 'web_order' AND entity_id IN (SELECT id FROM shop_web_orders WHERE status = 'new')", companyId);
 db.run("UPDATE alerts SET read = 0 WHERE company_id = ? AND kind = 'web_review' AND entity_id IN (SELECT id FROM shop_web_reviews WHERE (kind = 'offer' AND offer_status = 'pending') OR (kind = 'question' AND reply = ''))", companyId);
 db.run("UPDATE alerts SET read = 0 WHERE company_id = ? AND kind = 'low_stock'", companyId);
+db.run("UPDATE alerts SET read = 0 WHERE company_id = ? AND kind = 'web_chat' AND title NOT LIKE '%Arlette%'", companyId);
 db.run("UPDATE alerts SET read = 0 WHERE company_id = ? AND kind = 'web_pay_check' AND entity_id IN (SELECT id FROM shop_web_orders WHERE payment_status = 'pending')", companyId);
 
 const stats = db.get("SELECT COUNT(*) n, SUM(total) v FROM shop_sales WHERE company_id = ? AND status = 'completed' AND kind = 'sale'", companyId);

@@ -13,6 +13,7 @@ import { fcfa } from '../../core/format.js';
 import { normalizePhone, PROVIDERS } from '../../core/payments/mobile-money.js';
 import { nextNumber } from '../accounting/ledger.js';
 import * as S from './sales.js';
+import { chatRoutes } from './eshop-chat.js';
 import { marketRoutes, applyOnlinePrices, ratingsMap, storeCustomer, codeDiscount } from './eshop-market.js';
 
 import { CONDITIONS as COND_TERMS, GRADES, DEFECTS, conditionLine } from '../../public/js/eshop-terms.js';
@@ -236,6 +237,7 @@ export function eshopRoutes(r, { db, bus, momo }) {
   };
 
   marketRoutes(r, { db, bus, momo, shopId, itemRows, publicItem, customerFor, webSettings });
+  chatRoutes(r, { db, bus, shopId });
 
   // ---------------- Public store (no sign-in) ----------------
   r.get('/api/store/info', (ctx) => {

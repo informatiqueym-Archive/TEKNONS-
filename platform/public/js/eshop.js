@@ -31,6 +31,7 @@ export function nav(item) {
   ${item('/web/orders', 'truck', 'Commandes en ligne', 'Online orders', canAny('pos', 'sales', 'read'))}
   ${item('/web/items', 'tag', 'Articles en ligne', 'Online products', canAny('stock', 'settings', 'read'))}
   ${item('/web/import', 'download', 'Importer des articles', 'Import products', can('stock') || can('settings'))}
+  ${item('/web/chats', 'chat', 'Discussions clients', 'Customer chats', canAny('pos', 'sales', 'read'))}
   ${item('/web/messages', 'star', 'Avis, questions et offres', 'Reviews, questions & offers', canAny('pos', 'sales', 'read'))}
   ${item('/web/promos', 'percent', 'Promotions en ligne', 'Online promotions', can('settings'))}
   ${item('/web/settings', 'gear', 'Réglages de la boutique', 'Store settings', can('settings'))}
@@ -44,6 +45,10 @@ export async function dashBanner() {
     const { counts: m } = await api.get('/api/shop/web/reviews?kind=offer_pending');
     if (m.offers || m.questions) extra = `<a class="card" href="#/web/messages" style="display:flex;gap:12px;align-items:center;margin-bottom:16px;border-color:var(--amber, #d97706);background:#fff8eb;color:inherit;text-decoration:none">
       <span style="color:#b45309">${icon('star')}</span><span style="flex:1"><b>${m.offers ? `${m.offers} ${L('offre(s) de prix à accepter ou refuser', 'price offer(s) to accept or decline')}` : ''}${m.offers && m.questions ? ' · ' : ''}${m.questions ? `${m.questions} ${L('question(s) de clients sans réponse', 'unanswered customer question(s)')}` : ''}</b></span><span class="btn sm">${L('Répondre', 'Reply')}</span></a>`;
+  } catch { /* no access */ }
+  try {
+    const { n } = await api.get('/api/shop/web/chats/unread');
+    if (n) extra = `<a class="card" href="#/web/chats" style="display:flex;gap:12px;align-items:center;margin-bottom:16px;border-color:#16a34a;background:#effaf3;color:inherit;text-decoration:none"><span style="color:#15803d">${icon('chat')}</span><span style="flex:1"><b>${n} ${L('discussion(s) client sans réponse', 'customer chat(s) waiting for a reply')}</b></span><span class="btn sm primary">${L('Répondre', 'Reply')}</span></a>` + extra;
   } catch { /* no access */ }
   return extra + await ordersBanner();
 }
@@ -182,7 +187,7 @@ R('/web/item/:id', async (ctx) => {
   const edit = canAny('stock', 'settings');
   let photos = [...it.photos]; let specs = it.specs.length ? it.specs.map((s) => [...s]) : [['', '']];
   const defects = new Set(it.defects || []);
-  if (!isNew) ctx.actions(`<a class="btn" href="#/shop/item/${it.id}">${L('Fiche caisse et stock', 'Till & stock card')}</a>${it.published ? `<a class="btn" href="#boutique/a/${it.id}">${icon('eye')}<span class="hide-m">${L('Voir en ligne', 'View online')}</span></a>` : ''}`);
+  if (!isNew) ctx.actions(`<a class="btn" target="_blank" href="/print/shop/labels?ids=${it.id}&kind=qr&copies=1">${icon('print')}<span class="hide-m">${L('Étiquette QR', 'QR label')}</span></a><a class="btn" href="#/shop/item/${it.id}">${L('Fiche caisse et stock', 'Till & stock card')}</a>${it.published ? `<a class="btn" href="#boutique/a/${it.id}">${icon('eye')}<span class="hide-m">${L('Voir en ligne', 'View online')}</span></a>` : ''}`);
   const cats = state.shop?.categories || [];
   const condCards = Object.entries(CONDITIONS).map(([k, c]) => `<label class="card" style="padding:10px 12px;margin:0;cursor:pointer;display:flex;gap:8px;align-items:flex-start;${it.condition === k ? 'border-color:var(--blue);background:var(--blue-l)' : ''}" data-cc="${k}">
     <input type="radio" name="condition" value="${k}" ${it.condition === k ? 'checked' : ''} ${edit ? '' : 'disabled'} style="margin-top:3px"><span><b>${esc(c[lg()])}</b><br><span class="muted sm">${esc(c[`hint_${lg()}`])}</span></span></label>`).join('');
@@ -196,7 +201,7 @@ R('/web/item/:id', async (ctx) => {
       ${isNew ? `${field({ name: 'name', label: L('Nom de l\'article', 'Product name'), required: true, span: true, placeholder: 'iPhone 12 64 Go – Noir' })}
         ${field({ name: 'category_id', label: L('Catégorie', 'Category'), type: 'select', options: [['', '—'], ...cats.map((c) => [c.id, c.name])] })}${field({ name: 'brand', label: L('Marque', 'Brand'), value: it.brand })}
         ${field({ name: 'retail_price', label: L('Prix de vente (FCFA)', 'Selling price (FCFA)'), type: 'number', min: 0, required: true })}${field({ name: 'purchase_price', label: L('Prix d\'achat (FCFA)', 'Purchase price (FCFA)'), type: 'number', min: 0, hint: L('Pour calculer votre marge, jamais affiché.', 'For your margin, never shown.') })}
-        ${field({ name: 'qty', label: L('Quantité reçue', 'Quantity received'), type: 'number', min: 0, value: 1 })}${field({ name: 'barcode', label: L('IMEI, n° de série ou code-barres', 'IMEI, serial or barcode'), placeholder: L('Vide : un code est créé', 'Empty: a code is created') })}`
+        ${field({ name: 'qty', label: L('Quantité reçue', 'Quantity received'), type: 'number', min: 0, value: 1 })}${field({ name: 'barcode', label: L('IMEI, n° de série ou code-barres', 'IMEI, serial or barcode'), value: ctx.query.barcode || '', placeholder: L('Vide : un code est créé', 'Empty: a code is created') })}`
     : `<div style="grid-column:1/-1" class="row muted sm">${L('Prix de vente', 'Price')} <b style="color:var(--ink)">${money(it.price)}</b> · ${L('stock boutique', 'shop stock')} ${num(it.stock)} · ${L('réservé en ligne', 'reserved online')} ${num(it.reserved)} · ${L('disponible', 'available')} <b>${num(it.available)}</b></div>${field({ name: 'brand', label: L('Marque', 'Brand'), value: it.brand })}`}
       ${field({ name: 'origin', label: L('Provenance', 'Origin'), value: it.origin, placeholder: 'USA, Europe (Belgique)…' })}
       <div style="grid-column:1/-1"><div class="fld" style="margin-bottom:6px">${L('État', 'Condition')} *</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px" id="conds">${condCards}</div></div>
@@ -269,6 +274,58 @@ R('/web/item/:id', async (ctx) => {
   });
 });
 
+
+
+// ---------------- Customer chats (one conversation per customer and article) ----------------
+let chatPoll = null;
+R('/web/chats', async (ctx) => {
+  ctx.title(L('Discussions clients', 'Customer chats'));
+  clearInterval(chatPoll);
+  const sel = ctx.query.c ? ctx.query.c.split('-').map(Number) : null;
+  const ago = (iso) => new Date(iso).toLocaleString(state.lang === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const lastTxt = (m) => (m.kind === 'call' ? `📞 ${L('A appelé', 'Called')}` : m.kind === 'whatsapp' ? `WhatsApp` : `${m.sender === 'shop' ? L('Vous : ', 'You: ') : ''}${m.body}`);
+  ctx.el.innerHTML = `<div class="chat-wrap" style="display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:14px;align-items:start">
+    <div class="card" style="padding:0;overflow:hidden"><div id="cl" style="max-height:calc(100vh - 170px);overflow-y:auto"></div></div>
+    <div class="card" id="cv" style="padding:0;overflow:hidden;min-height:420px"></div></div>
+    <style>.chat-back{display:none}@media(max-width:860px){.chat-back{display:inline-flex}.chat-wrap{grid-template-columns:minmax(0,1fr) !important}.chat-wrap ${sel ? '>div:first-child' : '#cv'}{display:none}}
+    .cl-row{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.cl-row.on{background:var(--blue-l)}.cl-row img{width:44px;height:44px;border-radius:8px;object-fit:cover;background:var(--surface2);flex:none}
+    .cl-row .t{flex:1;min-width:0}.cl-row .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bub{max-width:78%;padding:8px 12px;border-radius:14px;line-height:1.4;word-wrap:break-word}.bub time{display:block;font-size:11px;opacity:.7;margin-top:3px;text-align:right}
+    .bub.me{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}.bub.them{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}.sysm{align-self:center;font-size:12px;color:var(--muted);background:#fff8eb;border-radius:99px;padding:3px 10px}</style>`;
+  const drawList = async () => {
+    const rows = await api.get('/api/shop/web/chats');
+    ctx.el.querySelector('#cl').innerHTML = rows.map((r) => `<a class="cl-row ${sel && sel[0] === r.partner_id && sel[1] === r.product_id ? 'on' : ''}" href="#/web/chats?c=${r.partner_id}-${r.product_id}">${r.photo ? `<img src="${esc(r.photo)}" alt="">` : '<img alt="">'}
+      <div class="t"><div><b>${esc(r.customer || r.phone)}</b></div><div class="muted sm">${esc(r.item)}</div><div class="sm">${esc(lastTxt(r.last))}</div></div>
+      <div style="text-align:right;flex:none"><div class="muted sm">${ago(r.last.created_at)}</div>${r.unread ? `<span class="pill warn">${r.unread}</span>` : ''}</div></a>`).join('')
+      || `<div class="empty" style="padding:24px"><b>${L('Aucune discussion pour le moment', 'No chats yet')}</b><p class="muted">${L('Les clients écrivent depuis la fiche d\'un article, bouton « Écrire ». Vous voyez tout de suite l\'article concerné.', 'Customers write from an item page with the "Message" button. You see the item right away.')}</p></div>`;
+    return rows;
+  };
+  let lastN = -1;
+  const drawConv = async (force) => {
+    const cv = ctx.el.querySelector('#cv');
+    if (!sel) { cv.innerHTML = `<div class="empty" style="padding:40px"><b>${L('Choisissez une discussion', 'Pick a chat')}</b></div>`; return; }
+    const d = await api.get(`/api/shop/web/chats/${sel[0]}/${sel[1]}`);
+    if (!force && d.messages.length === lastN) return; lastN = d.messages.length;
+    const wa = String(d.customer.phone || '').replace(/\D/g, '').replace(/^(6\d{8})$/, '237$1');
+    const keep = cv.querySelector('textarea')?.value || '';
+    cv.innerHTML = `<div style="display:flex;gap:12px;align-items:center;padding:12px;border-bottom:1px solid var(--line);flex-wrap:wrap">
+        <a href="#/web/chats" class="btn sm chat-back">←</a>
+        ${d.item.photo ? `<img src="${esc(d.item.photo)}" alt="" style="width:56px;height:56px;border-radius:10px;object-fit:cover">` : ''}
+        <div style="flex:1;min-width:180px"><a href="#/web/item/${d.item.id}"><b>${esc(d.item.name)}</b></a><div class="muted sm">${money(d.item.price)} · ${L('stock', 'stock')} ${num(d.item.stock)}</div><div class="sm"><b>${esc(d.customer.name)}</b> · ${esc(d.customer.phone)}</div></div>
+        <a class="btn sm" href="tel:+${wa}">${icon('phone')}${L('Appeler', 'Call')}</a><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(L(`Bonjour ${d.customer.name.split(' ')[0]}, au sujet de « ${d.item.name} » : `, `Hello ${d.customer.name.split(' ')[0]}, about "${d.item.name}": `))}">WhatsApp</a></div>
+      <div id="msgs" style="display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--surface2);height:calc(100vh - 330px);min-height:260px;overflow-y:auto">
+        ${d.messages.map((m) => m.kind === 'call' ? `<div class="sysm">📞 ${L('Le client a appelé depuis la fiche', 'The customer called from the item page')} · ${ago(m.created_at)}</div>`
+          : m.kind === 'whatsapp' ? `<div class="sysm">${L('Le client a ouvert WhatsApp depuis la fiche', 'The customer opened WhatsApp from the item page')} · ${ago(m.created_at)}</div>`
+          : `<div class="bub ${m.sender === 'shop' ? 'me' : 'them'}">${esc(m.body).replace(/\n/g, '<br>')}<time>${ago(m.created_at)}${m.sender === 'shop' && m.read ? ` · ${L('lu', 'read')}` : ''}</time></div>`).join('')}</div>
+      <form id="rf" style="display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)"><textarea class="in" name="body" rows="2" style="flex:1;resize:vertical" placeholder="${L('Votre réponse… (Entrée pour envoyer)', 'Your reply… (Enter to send)')}" required></textarea><button class="btn primary">${L('Envoyer', 'Send')}</button></form>`;
+    const ms = cv.querySelector('#msgs'); ms.scrollTop = ms.scrollHeight;
+    const f = cv.querySelector('#rf'); f.body.value = keep;
+    f.body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } });
+    f.onsubmit = async (e) => { e.preventDefault(); const v = f.body.value.trim(); if (!v) return; try { await api.post(`/api/shop/web/chats/${sel[0]}/${sel[1]}`, { body: v }); f.body.value = ''; await drawConv(true); drawList(); } catch (err) { showError(err); } };
+  };
+  await drawList(); await drawConv(true);
+  const here = location.hash;
+  chatPoll = setInterval(async () => { if (location.hash !== here) return clearInterval(chatPoll); try { await drawConv(false); drawList(); } catch { /* offline */ } }, 5000);
+});
 
 // ---------------- Bulk import from Excel ----------------
 // The owner copies the rows of his Excel list (or a CSV file) and pastes them:

@@ -128,8 +128,8 @@ R('/shop/items', async (ctx) => {
 
 async function labelsDialog(ids) {
   const v = await dialog({ title: L('Imprimer des étiquettes', 'Print labels'), submit: L('Imprimer', 'Print'),
-    body: `<p class="muted" style="margin-top:0">${ids.length} ${L('article(s). Planche A4 de 24 étiquettes (3 × 8) avec nom, prix et code-barres.', 'product(s). A4 sheet of 24 labels (3 × 8) with name, price and barcode.')}</p>${field({ name: 'copies', label: L('Exemplaires par article', 'Copies per product'), type: 'number', min: 1, value: 1 })}` });
-  if (v) window.open(`/print/shop/labels${qs({ ids: ids.join(','), copies: v.copies, print: 1 })}`, '_blank');
+    body: `<p class="muted" style="margin-top:0">${ids.length} ${L('article(s). Planche A4 de 24 étiquettes (3 × 8) avec nom, prix et code-barres.', 'product(s). A4 sheet of 24 labels (3 × 8) with name, price and barcode.')}</p>${field({ name: 'kind', label: L('Code sur l\'étiquette', 'Code on the label'), type: 'select', value: 'qr', options: [['qr', L('QR code (occasion, articles sans code-barres)', 'QR code (used goods, items without a barcode)')], ['barcode', L('Code-barres', 'Barcode')]] })}${field({ name: 'copies', label: L('Exemplaires par article', 'Copies per product'), type: 'number', min: 1, value: 1 })}` });
+  if (v) window.open(`/print/shop/labels${qs({ ids: ids.join(','), copies: v.copies, kind: v.kind, print: 1 })}`, '_blank');
 }
 
 function itemFields(it = {}) {
@@ -401,11 +401,11 @@ function linePicker(items, lines, { cost = false, onChange }) {
       ${lines.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Article', 'Product')}</th><th class="r">${L('Qté', 'Qty')}</th>${cost ? `<th class="r">${L('Coût HT', 'Cost')}</th>` : ''}<th></th></tr></thead><tbody>
       ${lines.map((l, i) => `<tr><td>${esc(l.name)}${l.hint ? `<div class="muted sm">${esc(l.hint)}</div>` : ''}</td><td class="r"><input class="in r" type="number" step="any" min="0" data-q="${i}" value="${l.qty}" style="width:90px"></td>${cost ? `<td class="r"><input class="in r" type="number" min="0" data-c="${i}" value="${l.unit_cost}" style="width:110px"></td>` : ''}<td class="r"><button type="button" class="btn sm ghost" data-rm="${i}">${icon('x')}</button></td></tr>`).join('')}
       </tbody></table></div>${cost ? `<p class="r"><b>${L('Total HT', 'Total')} : ${money(lines.reduce((t, l) => t + Math.round(l.qty * l.unit_cost), 0))}</b></p>` : ''}` : `<p class="muted">${L('Aucune ligne.', 'No lines.')}</p>`}`;
-    const add = (it) => { if (!it) return toast(L('Article introuvable', 'Product not found'), 'err'); const ex = lines.find((l) => l.product_id === it.id); if (ex) ex.qty = Number(ex.qty) + 1; else lines.push({ product_id: it.id, name: it.name, qty: 1, unit_cost: Math.round(it.avg_cost || 0) }); onChange?.(); draw(); wrap.querySelector('#lp').focus(); };
+    const add = (it, code) => { if (!it) { if (code && /^[\w.\-/]{4,40}$/.test(code)) { confirmDlg(L('Article inconnu', 'Unknown product'), L(`Le code « ${code} » n'est pas encore dans le système. Créer l'article avec ce code ?`, `Code "${code}" is not in the system yet. Create the product with this code?`)).then((y) => { if (y) location.hash = `#/web/item/new?barcode=${encodeURIComponent(code)}`; }); return; } return toast(L('Article introuvable', 'Product not found'), 'err'); } const ex = lines.find((l) => l.product_id === it.id); if (ex) ex.qty = Number(ex.qty) + 1; else lines.push({ product_id: it.id, name: it.name, qty: 1, unit_cost: Math.round(it.avg_cost || 0) }); onChange?.(); draw(); wrap.querySelector('#lp').focus(); };
     const inp = wrap.querySelector('#lp');
-    inp.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const v = inp.value.trim(); add(byCode[v] || items.find((i) => i.name.toLowerCase() === v.toLowerCase()) || items.find((i) => i.name.toLowerCase().includes(v.toLowerCase()))); });
+    inp.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const v = inp.value.trim(); add(byCode[v] || items.find((i) => i.name.toLowerCase() === v.toLowerCase()) || items.find((i) => i.name.toLowerCase().includes(v.toLowerCase())), v); });
     inp.addEventListener('change', () => { const it = items.find((i) => i.name === inp.value); if (it) add(it); });
-    wrap.querySelector('#lpc').addEventListener('click', () => cameraScan((code) => add(byCode[code]), { continuous: true, title: L('Scanner les articles', 'Scan products') }));
+    wrap.querySelector('#lpc').addEventListener('click', () => cameraScan((code) => add(byCode[code], code), { continuous: true, title: L('Scanner les articles', 'Scan products') }));
     wrap.querySelectorAll('[data-q]').forEach((el) => el.addEventListener('change', () => { lines[el.dataset.q].qty = Number(el.value); onChange?.(); draw(); }));
     wrap.querySelectorAll('[data-c]').forEach((el) => el.addEventListener('change', () => { lines[el.dataset.c].unit_cost = Number(el.value); onChange?.(); draw(); }));
     wrap.querySelectorAll('[data-rm]').forEach((el) => el.addEventListener('click', () => { lines.splice(Number(el.dataset.rm), 1); onChange?.(); draw(); }));

@@ -18,6 +18,7 @@ import * as R from './reports.js';
 import { stockList, expiringLots, assertStore } from './stock.js';
 import { renderReceipt, renderLabels, renderZReport, renderPO } from './print.js';
 import { migrateMarket } from './eshop-market.js';
+import { migrateChat } from './eshop-chat.js';
 import { migrateEshop, migrateEshop2, migrateEshop3, eshopRoutes, reservedMap, webInfoFor } from './eshop.js';
 
 export default {
@@ -25,7 +26,7 @@ export default {
   requires: ['accounting'],
   name: { fr: 'Teknons POS', en: 'Teknons POS' },
   brand: { name: 'Teknons POS', short: 'POS', description: 'Caisse, stock et fidélité pour boutiques et supermarchés. FCFA, MTN MoMo, Orange Money.', navy: '#0A2540', accent: '#0B8AC9' },
-  migrate: (db) => { migrateShop(db); migrateEshop(db); migrateEshop2(db); migrateMarket(db); migrateEshop3(db); },
+  migrate: (db) => { migrateShop(db); migrateEshop(db); migrateEshop2(db); migrateMarket(db); migrateEshop3(db); migrateChat(db); },
   onCompanyCreated: seedCompanyShop,
 
   routes(r, { db, bus, momo }) {
@@ -493,7 +494,7 @@ export default {
         const w = webInfoFor(db, [it.id])[it.id];
         for (let k = 0; k < copies; k++) list.push({ ...it, promo_price: p ? p.value : undefined, condition_line: w?.line || '', warranty_months: w?.warranty_months || 0 });
       }
-      ctx.send(renderLabels(company(ctx), list, { autoPrint: ctx.query.print === '1' }));
+      ctx.send(renderLabels(company(ctx), list, { autoPrint: ctx.query.print === '1', kind: ctx.query.kind === 'qr' ? 'qr' : 'barcode' }));
     });
     r.get('/print/shop/session/:id', requirePerm('pos', 'reports'), (ctx) => {
       const s = db.get('SELECT id FROM shop_sessions WHERE id = ? AND company_id = ?', ctx.params.id, cid(ctx));
