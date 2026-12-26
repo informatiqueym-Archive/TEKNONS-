@@ -30,6 +30,21 @@ test('online store chat: a conversation per customer and article, calls are note
     const mine = ok(await pub('GET', `/api/store/chat/${item.id}`));
     assert.equal(mine.at(-1).sender, 'shop'); assert.equal(mine[0].read, true);
     assert.equal(ok(await pub('GET', '/api/store/chat'))[0].unread, 0);
+    // internet voice call: the server passes the offer and the answer, and notes the call in the chat
+    const offer = { type: 'offer', sdp: 'v=0 fake' };
+    assert.ok(ok(await pub('GET', '/api/store/ice')).iceServers.length >= 1);
+    const callId = ok(await pub('POST', '/api/store/calls', { product_id: item.id, offer }), 201).id;
+    const ringing = ok(await api.get('/api/shop/web/calls/ringing'));
+    assert.equal(ringing[0].item, 'iPhone 11'); assert.deepEqual(ringing[0].offer, offer);
+    ok(await api.post(`/api/shop/web/calls/${callId}/answer`, { answer: { type: 'answer', sdp: 'v=0 ans' } }));
+    assert.equal((await api.post(`/api/shop/web/calls/${callId}/answer`, { answer: { type: 'answer', sdp: 'x' } })).status, 400);
+    const st = ok(await pub('GET', `/api/store/calls/${callId}`)); assert.equal(st.status, 'active'); assert.equal(st.answer.sdp, 'v=0 ans');
+    ok(await pub('POST', `/api/store/calls/${callId}/end`, {}));
+    assert.equal(ok(await api.get(`/api/shop/web/calls/${callId}`)).status, 'ended');
+    assert.match(ok(await pub('GET', `/api/store/chat/${item.id}`)).at(-1).body, /^ok:\d+$/);
+    const c2 = ok(await pub('POST', '/api/store/calls', { product_id: item.id, offer }), 201).id;
+    ok(await api.post(`/api/shop/web/calls/${c2}/end`, { decline: true }));
+    assert.equal(ok(await pub('GET', `/api/store/calls/${c2}`)).status, 'declined');
     const alerts = ok(await api.get('/api/alerts'));
     assert.ok(JSON.stringify(alerts).includes('visiteur'));
   } finally { await close(); }

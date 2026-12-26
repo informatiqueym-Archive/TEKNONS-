@@ -4,6 +4,7 @@
 // place and time, MTN MoMo / Orange Money / payment on delivery, order tracking.
 // French and English. Opens at /boutique (or #boutique). Stock is shared with the till.
 import { CONDITIONS, CONDITION_KEYS, DEFECTS, DEFECT_GROUPS, condLabel, gradeLabel, defectLabel, enText } from './eshop-terms.js';
+import { voiceCall } from './call.js';
 
 const CART_KEY = 'tk:store:cart';
 const TOKEN_KEY = 'tk:store:token';
@@ -521,7 +522,7 @@ async function productPage(id, q = {}) {
         <div data-addw="${it.id}">${addBtn(it)}</div>
         <button class="mk-btn o full" id="mk-buy" ${it.available > 0 ? '' : 'disabled'}>${T('Acheter maintenant', 'Buy now')}</button>
         ${canOffer ? `<button class="mk-btn line full" id="mk-offer">${ic('tag')}${T('Faire une offre de prix', 'Make a price offer')}</button>` : ''}
-        <div class="mk-contact"><button class="mk-btn line" type="button" id="mk-chat">${ic('chat')}${T('Écrire', 'Message')}</button>${s.phone ? `<a class="mk-btn line" id="mk-call" href="tel:${esc(String(s.phone).replace(/[^\d+]/g, ''))}">${ic('phone')}${T('Appeler', 'Call')}</a>` : ''}</div>
+        <div class="mk-contact"><button class="mk-btn line" type="button" id="mk-chat">${ic('chat')}${T('Écrire', 'Message')}</button><button class="mk-btn line" type="button" id="mk-call">${ic('phone')}${T('Appeler', 'Call')}</button></div>
         ${s.whatsapp ? `<a class="mk-btn wa full" id="mk-wa" target="_blank" rel="noopener" href="${waLink(T(`Bonjour, je suis intéressé(e) par « ${it.name} » à ${money(it.price)}. Est-il toujours disponible ?`, `Hello, I am interested in "${name}" at ${money(it.price)}. Is it still available?`) + `\n${itemUrl(it.id)}`)}">${ic('wa')}WhatsApp</a>` : ''}</div>
         <div class="mk-panel"><div class="mk-li">${ic('truck')}<span><b>${T(`Livraison à ${s.city}`, `Delivery in ${s.city}`)} : ${money(s.delivery_fee_city)}</b><br>${T('Tous les quartiers, le jour et à l\'heure que vous choisissez', 'Every area, on the day and time you choose')}</span></div>
           <div class="mk-li">${ic('pin')}<span>${T('Retrait gratuit en boutique', 'Free pickup in store')}<br><small style="color:var(--mut)">${esc(s.pickup_address || '')}</small></span></div>
@@ -556,7 +557,7 @@ async function productPage(id, q = {}) {
   const offer = () => showTab('qa').then(() => { root.querySelector('[data-kind=offer]')?.click(); root.querySelector('#mk-tabs').scrollIntoView({ behavior: 'smooth' }); });
   const openChat = () => chatModal(it);
   root.querySelector('#mk-chat')?.addEventListener('click', openChat); root.querySelector('#mk-chat2')?.addEventListener('click', openChat);
-  root.querySelector('#mk-call')?.addEventListener('click', () => { call('POST', `/api/store/call/${it.id}`, {}).catch(() => {}); });
+  root.querySelector('#mk-call')?.addEventListener('click', () => netCall(it));
   root.querySelector('#mk-wa')?.addEventListener('click', () => { if (signedIn()) call('POST', `/api/store/chat/${it.id}`, { kind: 'whatsapp' }).catch(() => {}); });
   if (q.chat) setTimeout(openChat, 300);
   root.querySelector('#mk-offer')?.addEventListener('click', offer); root.querySelector('#mk-offer2')?.addEventListener('click', offer);
@@ -620,11 +621,24 @@ function modal(html) {
   w.querySelector('.x').onclick = () => w.close(); w.onclick = (e) => { if (e.target === w) w.close(); };
   return w;
 }
+// ---------- Internet voice call to the shop about one article ----------
+async function netCall(it) {
+  if (!signedIn() && !(await loginModal(T('Connectez-vous pour appeler la boutique par internet : gratuit, sans crédit d\'appel.', 'Sign in to call the shop over the internet: free, no call credit.')))) return;
+  let ice = []; try { ice = (await call('GET', '/api/store/ice')).iceServers; } catch {}
+  let id = null;
+  voiceCall({ role: 'caller', title: info.shop.name, sub: tx(it.name), photo: it.photo || it.photos?.[0], iceServers: ice, L: T,
+    send: async (desc) => { id = (await call('POST', '/api/store/calls', { product_id: it.id, offer: { type: desc.type, sdp: desc.sdp } })).id; },
+    status: () => call('GET', `/api/store/calls/${id}`),
+    hangup: () => (id ? call('POST', `/api/store/calls/${id}/end`, {}) : Promise.resolve()) });
+}
+const callTxt = (x) => { const b = x.body || ''; if (b.startsWith('ok:')) { const s = Number(b.slice(3)); return `${T('Appel internet', 'Internet call')} · ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`; }
+  return b === 'missed' ? T('Appel manqué : la boutique vous rappelle', 'Missed call: the shop will call you back') : b === 'declined' ? T('Appel refusé (boutique occupée)', 'Call declined (shop busy)') : T('Vous avez appelé la boutique', 'You called the shop'); };
+
 // ---------- Chat with the shop about one article ----------
 let chatTimer = null;
 async function chatModal(it) {
   if (!signedIn() && !(await loginModal(T('Connectez-vous pour écrire à la boutique : elle vous répond ici et vous gardez la conversation.', 'Sign in to message the shop: it answers here and you keep the conversation.')))) return;
-  const m = modal(`<div class="mk-chat"><a class="mk-chat-it" href="#boutique/a/${it.id}"><img src="${esc(it.photo || it.photos?.[0] || '')}" alt=""><div><b>${esc(tx(it.name))}</b><span>${money(it.price)}</span></div></a>
+  const m = modal(`<div class="mk-chat"><div style="display:flex;gap:8px;align-items:stretch;padding-right:40px"><a class="mk-chat-it" style="flex:1;padding-right:8px" href="#boutique/a/${it.id}"><img src="${esc(it.photo || it.photos?.[0] || '')}" alt=""><div><b>${esc(tx(it.name))}</b><span>${money(it.price)}</span></div></a><button class="mk-btn line" type="button" id="mk-ccall" aria-label="${T('Appeler par internet', 'Internet call')}" style="height:auto;padding:0 14px">${ic('phone')}</button></div>
     <div class="mk-chat-msgs" id="mk-cm"><div class="mk-chat-sys">…</div></div>
     <form class="mk-chat-f" id="mk-cf"><textarea name="body" rows="1" maxlength="1500" placeholder="${T('Votre message : disponibilité, état, prix…', 'Your message: availability, condition, price…')}" required></textarea><button class="mk-btn" aria-label="${T('Envoyer', 'Send')}">${ic('plane')}</button></form>
     <p class="mk-chat-note">${T('La boutique voit l\'article dont vous parlez. Réponse en général dans l\'heure, pendant les heures d\'ouverture.', 'The shop sees which item you mean. Usually answered within the hour during opening hours.')}</p></div>`);
@@ -633,7 +647,7 @@ async function chatModal(it) {
   const time = (iso) => new Date(iso).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const draw = (msgs) => {
     if (msgs.length === last) return; last = msgs.length;
-    box.innerHTML = (msgs.map((x) => x.kind === 'call' ? `<div class="mk-chat-sys">${ic('phone')} ${T('Vous avez appelé la boutique', 'You called the shop')} · ${time(x.created_at)}</div>`
+    box.innerHTML = (msgs.map((x) => x.kind === 'call' ? `<div class="mk-chat-sys">${ic('phone')} ${callTxt(x)} · ${time(x.created_at)}</div>`
       : x.kind === 'whatsapp' ? `<div class="mk-chat-sys">${ic('wa')} ${T('Vous avez écrit sur WhatsApp', 'You wrote on WhatsApp')} · ${time(x.created_at)}</div>`
       : `<div class="mk-bub ${x.sender === 'shop' ? 'in' : 'out'}">${x.sender === 'shop' ? `<small>${esc(info.shop.name)}</small>` : ''}${esc(x.body).replace(/\n/g, '<br>')}<time>${time(x.created_at)}${x.sender === 'customer' && x.read ? ' · ' + T('lu', 'read') : ''}</time></div>`).join(''))
       || `<div class="mk-chat-sys">${T('Posez votre question sur cet article. La boutique vous répond ici.', 'Ask your question about this item. The shop answers here.')}</div>`;
@@ -641,6 +655,7 @@ async function chatModal(it) {
   };
   const load = async () => { try { draw(await call('GET', `/api/store/chat/${it.id}`)); } catch {} };
   await load(); clearInterval(chatTimer); chatTimer = setInterval(() => { if (!document.body.contains(m)) return clearInterval(chatTimer); load(); }, 4000);
+  m.querySelector('#mk-ccall').onclick = () => netCall(it);
   const f = m.querySelector('#mk-cf'); f.body.focus();
   f.body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } });
   f.onsubmit = async (e) => {
@@ -711,7 +726,7 @@ async function accountPage(tab) {
   else if (tab === 'favoris') body = d.favorites.length ? `<div class="mk-grid">${d.favorites.map(card).join('')}</div>` : `<div class="mk-empty">${ic('heart')}<p>${T('Aucun favori.', 'No favourites.')}</p></div>`;
   else if (tab === 'offres') body = d.offers.map((o) => `<a class="mk-ord" href="#boutique/a/${o.product_id}"><div style="flex:1;min-width:200px"><b>${esc(tx(o.name))}</b><div style="font-size:14px;color:var(--mut)">${when(o.created_at)}${o.reply ? ` · « ${esc(o.reply)} »` : ''}</div></div>
       <span class="mk-pill ${o.offer_status === 'refused' ? 'r' : o.offer_status === 'pending' ? 'o' : 'ok'}">${stl[o.offer_status]}</span><b>${money(o.offer_price)}</b></a>`).join('') || `<div class="mk-empty">${ic('tag')}<p>${T('Faites une offre de prix depuis la fiche d\'un article d\'occasion.', 'Make a price offer from a used item\'s page.')}</p></div>`;
-  else if (tab === 'messages') body = chats.map((c) => `<a class="mk-ord" href="#boutique/a/${c.product_id}?chat=1"><img src="${esc(c.photo)}" alt="" style="width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--bg)"><div style="flex:1;min-width:180px"><b>${esc(tx(c.name))}</b><div style="font-size:14px;color:var(--mut)">${c.last.sender === 'shop' ? esc(info.shop.name) + ' : ' : ''}${c.last.kind === 'call' ? T('Appel', 'Call') : c.last.kind === 'whatsapp' ? 'WhatsApp' : esc(c.last.body.slice(0, 90))}</div></div>
+  else if (tab === 'messages') body = chats.map((c) => `<a class="mk-ord" href="#boutique/a/${c.product_id}?chat=1"><img src="${esc(c.photo)}" alt="" style="width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--bg)"><div style="flex:1;min-width:180px"><b>${esc(tx(c.name))}</b><div style="font-size:14px;color:var(--mut)">${c.last.sender === 'shop' ? esc(info.shop.name) + ' : ' : ''}${c.last.kind === 'call' ? callTxt(c.last) : c.last.kind === 'whatsapp' ? 'WhatsApp' : esc(c.last.body.slice(0, 90))}</div></div>
       ${c.unread ? `<span class="mk-pill o">${c.unread} ${T('nouveau(x)', 'new')}</span>` : ''}${ic('next')}</a>`).join('') || `<div class="mk-empty">${ic('chat')}<p>${T('Écrivez à la boutique depuis la fiche d\'un article : bouton « Écrire ».', 'Message the shop from an item page: "Message" button.')}</p></div>`;
   else body = `<div class="mk-panel" style="max-width:520px"><form class="mk-form" id="mk-pf"><label>${T('Nom', 'Name')}<input name="name" value="${esc(d.customer.name)}"></label><label>${T('Téléphone', 'Phone')}<input value="${esc(d.customer.phone)}" readonly></label>
       <label>E-mail<input name="email" type="email" value="${esc(d.customer.email || '')}"></label>${d.customer.points ? `<p style="margin:0">${T('Points fidélité', 'Loyalty points')} : <b>${d.customer.points}</b></p>` : ''}<button class="mk-btn">${T('Enregistrer', 'Save')}</button></form>

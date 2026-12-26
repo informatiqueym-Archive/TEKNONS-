@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { state, L, esc, money, num, dt, qs, icon, can, canAny, table, field, dialog, toast, showError, confirmDlg } from './ui.js';
 import { resetCatalog } from './pos.js';
 import { categoriesDialog } from './shop.js';
+import { voiceCall } from './call.js';
 import { CONDITIONS, GRADES, DEFECTS, DEFECT_GROUPS, conditionLine } from './eshop-terms.js';
 
 export const routes = [];
@@ -276,6 +277,27 @@ R('/web/item/:id', async (ctx) => {
 
 
 
+// ---------------- Incoming internet calls from the online store ----------------
+// Every open back-office page listens for calls; the screen shows the customer and the article.
+const seenCalls = new Set(); let ringCtx = null; let ringTimer = null;
+const ring = (on) => {
+  clearInterval(ringTimer); ringTimer = null; if (!on) return;
+  const beep = () => { try { ringCtx = ringCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = ringCtx.createOscillator(); const g = ringCtx.createGain(); o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(ringCtx.destination); o.start(); o.stop(ringCtx.currentTime + 0.35); } catch { /* no sound */ } };
+  beep(); ringTimer = setInterval(beep, 1200);
+};
+setInterval(async () => {
+  if (!state.me || !canAny('pos', 'sales', 'read') || document.querySelector('.vc') || document.hidden) return;
+  let list; try { list = await api.get('/api/shop/web/calls/ringing'); } catch { return; }
+  const c = list.find((x) => !seenCalls.has(x.id)); if (!c) return;
+  seenCalls.add(c.id); ring(true);
+  let ice = []; try { ice = (await api.get('/api/shop/web/ice')).iceServers; } catch { /* default */ }
+  voiceCall({ role: 'callee', title: c.customer || c.phone, sub: `${c.item} · ${money(c.price)}`, photo: c.photo, offer: c.offer, iceServers: ice, L,
+    send: async (desc) => { ring(false); await api.post(`/api/shop/web/calls/${c.id}/answer`, { answer: { type: desc.type, sdp: desc.sdp } }); },
+    status: () => api.get(`/api/shop/web/calls/${c.id}`),
+    hangup: (decline) => { ring(false); return api.post(`/api/shop/web/calls/${c.id}/end`, { decline: !!decline }); },
+    onClose: () => { ring(false); if (location.hash.startsWith('#/web/chats')) window.dispatchEvent(new HashChangeEvent('hashchange')); } });
+}, 3000);
+
 // ---------------- Customer chats (one conversation per customer and article) ----------------
 let chatPoll = null;
 R('/web/chats', async (ctx) => {
@@ -283,7 +305,9 @@ R('/web/chats', async (ctx) => {
   clearInterval(chatPoll);
   const sel = ctx.query.c ? ctx.query.c.split('-').map(Number) : null;
   const ago = (iso) => new Date(iso).toLocaleString(state.lang === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const lastTxt = (m) => (m.kind === 'call' ? `📞 ${L('A appelé', 'Called')}` : m.kind === 'whatsapp' ? `WhatsApp` : `${m.sender === 'shop' ? L('Vous : ', 'You: ') : ''}${m.body}`);
+  const callTxt = (m) => { const b = m.body || ''; if (b.startsWith('ok:')) { const t = Number(b.slice(3)); return `${L('Appel internet', 'Internet call')} · ${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')} s`; }
+    return b === 'missed' ? L('Appel manqué : rappelez le client', 'Missed call: call the customer back') : b === 'declined' ? L('Appel refusé', 'Call declined') : L('Le client a appelé depuis la fiche', 'The customer called from the item page'); };
+  const lastTxt = (m) => (m.kind === 'call' ? `📞 ${callTxt(m)}` : m.kind === 'whatsapp' ? `WhatsApp` : `${m.sender === 'shop' ? L('Vous : ', 'You: ') : ''}${m.body}`);
   ctx.el.innerHTML = `<div class="chat-wrap" style="display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:14px;align-items:start">
     <div class="card" style="padding:0;overflow:hidden"><div id="cl" style="max-height:calc(100vh - 170px);overflow-y:auto"></div></div>
     <div class="card" id="cv" style="padding:0;overflow:hidden;min-height:420px"></div></div>
@@ -313,7 +337,7 @@ R('/web/chats', async (ctx) => {
         <div style="flex:1;min-width:180px"><a href="#/web/item/${d.item.id}"><b>${esc(d.item.name)}</b></a><div class="muted sm">${money(d.item.price)} · ${L('stock', 'stock')} ${num(d.item.stock)}</div><div class="sm"><b>${esc(d.customer.name)}</b> · ${esc(d.customer.phone)}</div></div>
         <a class="btn sm" href="tel:+${wa}">${icon('phone')}${L('Appeler', 'Call')}</a><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(L(`Bonjour ${d.customer.name.split(' ')[0]}, au sujet de « ${d.item.name} » : `, `Hello ${d.customer.name.split(' ')[0]}, about "${d.item.name}": `))}">WhatsApp</a></div>
       <div id="msgs" style="display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--surface2);height:calc(100vh - 330px);min-height:260px;overflow-y:auto">
-        ${d.messages.map((m) => m.kind === 'call' ? `<div class="sysm">📞 ${L('Le client a appelé depuis la fiche', 'The customer called from the item page')} · ${ago(m.created_at)}</div>`
+        ${d.messages.map((m) => m.kind === 'call' ? `<div class="sysm">📞 ${callTxt(m)} · ${ago(m.created_at)}</div>`
           : m.kind === 'whatsapp' ? `<div class="sysm">${L('Le client a ouvert WhatsApp depuis la fiche', 'The customer opened WhatsApp from the item page')} · ${ago(m.created_at)}</div>`
           : `<div class="bub ${m.sender === 'shop' ? 'me' : 'them'}">${esc(m.body).replace(/\n/g, '<br>')}<time>${ago(m.created_at)}${m.sender === 'shop' && m.read ? ` · ${L('lu', 'read')}` : ''}</time></div>`).join('')}</div>
       <form id="rf" style="display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)"><textarea class="in" name="body" rows="2" style="flex:1;resize:vertical" placeholder="${L('Votre réponse… (Entrée pour envoyer)', 'Your reply… (Enter to send)')}" required></textarea><button class="btn primary">${L('Envoyer', 'Send')}</button></form>`;
