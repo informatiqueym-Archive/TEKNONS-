@@ -93,3 +93,22 @@ export function photosFor(kind, color, opts = {}) {
     default: return [charger(color)];
   }
 }
+
+// Close-ups of defects for the demo: a surface, the defect, and a red ring around it.
+const ring = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#ef4444" stroke-width="7" stroke-dasharray="18 10"/>`;
+const shot = (inner, bg) => `data:image/svg+xml;base64,${b64(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient></defs><rect width="800" height="600" fill="url(#s)"/>${inner}</svg>`)}`;
+const SHOTS = {
+  screen_scratch: [() => shot(`<rect x="60" y="40" width="680" height="520" rx="40" fill="#0b1020"/><rect x="60" y="40" width="680" height="520" rx="40" fill="url(#s)" opacity=".25"/>
+    <path d="M250 330 L470 250" stroke="#cbd5e1" stroke-width="3" opacity=".85"/><path d="M270 345 L430 288" stroke="#e2e8f0" stroke-width="1.6" opacity=".7"/>${ring(360, 295, 150)}`, ['#1e293b', '#334155']), 'Rayure fine sur l\'écran, visible écran éteint'],
+  screen_crack: [() => shot(`<rect x="60" y="40" width="680" height="520" rx="40" fill="#0b1020"/>
+    <g stroke="#e2e8f0" stroke-width="2.5" fill="none" opacity=".9"><path d="M520 180 L440 260 L380 250 L300 330"/><path d="M520 180 L560 300 L540 420"/><path d="M520 180 L640 150"/><path d="M520 180 L470 90"/><path d="M440 260 L430 380 L360 470"/><path d="M560 300 L660 330"/></g>${ring(520, 200, 120)}`, ['#1e293b', '#334155']), 'Vitre fissurée en haut à droite'],
+  body_marks: [() => shot(`<rect x="40" y="60" width="720" height="480" rx="60" fill="#9aa3ad"/><rect x="40" y="60" width="720" height="480" rx="60" fill="url(#s)" opacity=".35"/>
+    <path d="M140 120 q30 -14 70 -6" stroke="#5b6470" stroke-width="5" fill="none"/><circle cx="170" cy="130" r="10" fill="#6b7480"/><path d="M120 150 l60 10" stroke="#e5e7eb" stroke-width="3"/>${ring(165, 135, 85)}`, ['#d1d5db', '#9ca3af']), 'Petit choc et traces sur le coin'],
+  keyboard: [() => shot(`<rect x="30" y="80" width="740" height="440" rx="24" fill="#1f2937"/>${[0, 1, 2, 3].map((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((c) => `<rect x="${60 + c * 86}" y="${110 + r * 98}" width="74" height="80" rx="10" fill="${r === 1 && c === 3 ? '#4b5563' : '#374151'}"/>`).join('')).join('')}
+    <text x="${60 + 3 * 86 + 37}" y="${110 + 98 + 52}" fill="#9ca3af" font-family="sans-serif" font-size="30" text-anchor="middle">E</text>${ring(60 + 3 * 86 + 37, 110 + 98 + 40, 70)}`, ['#111827', '#1f2937']), 'Touche E usée, elle fonctionne'],
+  camera_back: [() => shot(`<rect x="60" y="40" width="680" height="520" rx="60" fill="#1f2937"/><circle cx="330" cy="300" r="120" fill="#0b1020" stroke="#4b5563" stroke-width="14"/><circle cx="330" cy="300" r="55" fill="#111827"/>
+    <g stroke="#e5e7eb" stroke-width="2.5" opacity=".9"><path d="M300 220 L340 300 L310 380"/><path d="M340 300 L410 270"/></g>${ring(330, 300, 160)}`, ['#374151', '#1f2937']), 'Verre de l\'appareil photo arrière fissuré'],
+};
+export function defectShotsFor(defects = []) {
+  return defects.filter((k) => SHOTS[k]).slice(0, 3).map((k) => ({ src: SHOTS[k][0](), note: SHOTS[k][1] }));
+}

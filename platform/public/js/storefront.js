@@ -32,7 +32,7 @@ const ICON = {
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1-4.4-4.3 6.1-.9z',
   bolt: 'M13 2 4 14h7l-1 8 9-12h-7z', tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01', chat: 'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z',
   filter: 'M3 5h18l-7 8v6l-4 2v-8z', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', refresh: 'M20 11a8 8 0 0 0-14.9-3M4 5v3h3M4 13a8 8 0 0 0 14.9 3M20 19v-3h-3',
-  logout: 'M15 4h4v16h-4M10 17l5-5-5-5M15 12H3', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  camera: 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', logout: 'M15 4h4v16h-4M10 17l5-5-5-5M15 12H3', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   c_phone: 'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2', c_laptop: 'M5 5h14v10H5zM2 19h20l-2-4H4z',
   c_desktop: 'M3 4h13v10H3zM7 18h5M9.5 14v4M18 4h3v16h-3zM19.5 8h.01', c_tablet: 'M5 2h14v20H5zM11 18h2', c_tv: 'M2 5h20v12H2zM8 21h8M12 17v4',
   c_monitor: 'M3 4h18v12H3zM12 16v4M8 20h8', c_printer: 'M6 9V3h12v6M6 17H4v-7h16v7h-2M7 14h10v7H7z', c_projector: 'M2 8h20v9H2zM15.5 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 11h4M6 17v2M18 17v2',
@@ -144,7 +144,13 @@ const CSS = `
 .mk-condbox{border-radius:14px;padding:14px 16px;border:1px solid var(--line);background:#fff;margin-top:12px}
 .mk-condbox h3{margin:0 0 2px;font-size:17px}.mk-condbox>p{margin:0 0 8px;color:var(--mut);font-size:14px}
 .mk-condbox.w{border-color:#f3cf9b;background:#fffaf2}.mk-condbox.rd{border-color:#f1b5b5;background:#fff6f6}.mk-condbox.ok{border-color:#bfe6d4;background:#f4fbf8}
-.mk-condbox h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.mk-dph{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.mk-dph button{border:1px solid var(--line);border-radius:10px;padding:0;background:#fff;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.mk-dph img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}.mk-dph span{font-size:12px;line-height:1.3;padding:5px 7px;color:var(--ink)}
+.mk-lb{position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px;color:#fff}
+.mk-lb img{max-width:100%;max-height:78vh;border-radius:12px;object-fit:contain;background:#000}.mk-lb p{margin:0;font-size:16px;text-align:center;max-width:640px}
+.mk-lb .x{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.15);border:0;border-radius:99px;width:44px;height:44px;color:#fff !important;display:grid;place-items:center}
+.mk-lb .nav{display:flex;gap:10px}.mk-lb .nav button{background:rgba(255,255,255,.15);border:0;border-radius:10px;height:42px;padding:0 16px;color:#fff !important;font-weight:700}
+.mk-condbox h4{display:flex;gap:6px;align-items:center;margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
 .mk-condbox ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}.mk-condbox li{display:flex;gap:8px;align-items:flex-start;font-size:15px}
 .mk-condbox li svg{width:18px;height:18px;margin-top:2px}.mk-condbox li.w svg{color:var(--warn)}.mk-condbox li.rd svg{color:var(--bad)}.mk-condbox li.ok svg{color:var(--ok)}
 .mk-specs{width:100%;border-collapse:collapse;font-size:14.5px}.mk-specs td{padding:8px 0;border-bottom:1px dashed var(--line);vertical-align:top}.mk-specs td:first-child{color:var(--mut);width:42%;padding-right:10px}
@@ -473,7 +479,8 @@ function conditionBox(it) {
     ${it.condition === 'pieces' ? `<ul>${li('rd', 'alert', T('Vendu pour pièces : l\'appareil ne fonctionne pas comme il faut. Idéal pour un réparateur ou pour récupérer des pièces.', 'Sold for parts: the device does not work properly. Ideal for repairers or to recover parts.'))}</ul>` : ''}
     ${groups.map(([g, l]) => `<h4>${esc(DEFECT_GROUPS[g][lang])}</h4><ul>${l.map((k) => li(it.condition === 'pieces' && g !== 'box' ? 'rd' : 'w', g === 'box' ? 'minus' : 'alert', defectLabel(k, lang))).join('')}</ul>`).join('')}
     ${it.defects_note ? `<h4>${T('À savoir aussi', 'Also note')}</h4><ul>${li('w', 'alert', tx(it.defects_note))}</ul>` : ''}
-    ${!nDefects(it) && it.condition !== 'pieces' ? `<ul>${li('ok', 'check', T('Aucun défaut constaté : tout a été testé et fonctionne.', 'No defects found: everything was tested and works.'))}</ul>` : ''}</div>`;
+    ${!nDefects(it) && it.condition !== 'pieces' ? `<ul>${li('ok', 'check', T('Aucun défaut constaté : tout a été testé et fonctionne.', 'No defects found: everything was tested and works.'))}</ul>` : ''}
+    ${it.defect_photos?.length ? `<h4>${ic('camera')} ${T('Les défauts en photo', 'The defects in pictures')}</h4><div class="mk-dph">${it.defect_photos.map((d, i) => `<button type="button" data-zoom="${i}"><img src="${esc(d.src)}" alt="${esc(tx(d.note || ''))}" loading="lazy">${d.note ? `<span>${esc(tx(d.note))}</span>` : ''}</button>`).join('')}</div>` : ''}</div>`;
 }
 async function productPage(id, q = {}) {
   let it;
@@ -514,6 +521,15 @@ async function productPage(id, q = {}) {
     ${related.length ? `<section class="mk-sec" style="margin-top:26px"><div class="mk-sech"><h2>${T('Articles similaires', 'Similar items')}</h2></div><div class="mk-row">${related.map(card).join('')}</div></section>` : ''}`,
   { bar: `<div class="mk-buybar"><div><b style="font-size:19px">${money(it.price)}</b>${it.was_price ? `<br><s style="color:var(--mut);font-size:12px">${money(it.was_price)}</s>` : ''}</div>${canOffer ? `<button class="mk-btn line sm" id="mk-offer2" style="flex:none">${T('Offre', 'Offer')}</button>` : ''}<button class="mk-btn o" id="mk-buy2" ${it.available > 0 ? '' : 'disabled'}>${T('Acheter', 'Buy')}</button></div>` });
   wireShell(); if (!q.tab) window.scrollTo(0, 0);
+  const dph = it.defect_photos || [];
+  const zoom = (i) => {
+    document.querySelector('.mk-lb')?.remove();
+    const d = dph[i]; const lb = document.createElement('div'); lb.className = 'mk-lb'; lb.setAttribute('role', 'dialog');
+    lb.innerHTML = `<button class="x" type="button" aria-label="${T('Fermer', 'Close')}">${ic('x')}</button><img src="${esc(d.src)}" alt=""><p>${esc(tx(d.note || ''))}</p>${dph.length > 1 ? `<div class="nav"><button type="button" data-n="-1" aria-label="${T('Précédente', 'Previous')}" style="font-size:22px">‹</button><span style="align-self:center">${i + 1} / ${dph.length}</span><button type="button" data-n="1" aria-label="${T('Suivante', 'Next')}" style="font-size:22px">›</button></div>` : ''}`;
+    lb.onclick = (e) => { const n = e.target.closest('[data-n]'); if (n) return zoom((i + Number(n.dataset.n) + dph.length) % dph.length); if (e.target === lb || e.target.closest('.x')) lb.remove(); };
+    root.appendChild(lb);
+  };
+  root.querySelectorAll('[data-zoom]').forEach((b) => (b.onclick = () => zoom(Number(b.dataset.zoom))));
   root.querySelectorAll('[data-th]').forEach((b) => (b.onclick = () => { root.querySelector('#mk-bigimg').src = photos[Number(b.dataset.th)]; root.querySelectorAll('[data-th]').forEach((x) => x.classList.toggle('on', x === b)); }));
   const buy = () => { if (!inCart(it.id)) addToCart(it.id, 1); go('#boutique/panier'); };
   root.querySelector('#mk-buy').onclick = buy; root.querySelector('#mk-buy2').onclick = buy;

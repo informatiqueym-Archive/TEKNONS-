@@ -204,7 +204,10 @@ R('/web/item/:id', async (ctx) => {
       ${field({ name: 'warranty_months', label: L('Garantie (mois)', 'Warranty (months)'), type: 'number', min: 0, value: it.warranty_months })}
       <div style="grid-column:1/-1;border:1px solid var(--line);border-radius:12px;padding:10px 12px"><b>${L('Défauts : cochez tout ce qui ne va pas', 'Defects: tick everything that is wrong')}</b><div class="muted sm">${L('Le client voit cette liste en évidence sur la fiche, avant d\'acheter. Rien de coché = « aucun défaut ».', 'Customers see this list clearly on the listing before buying. Nothing ticked = "no defects".')}</div>
         ${defectBoxes}
-        ${field({ name: 'defects_note', label: L('Autre défaut (texte libre)', 'Other defect (free text)'), value: it.defects_note, placeholder: L('Ex. : le son coupe parfois dans l\'écouteur gauche', 'E.g. sound sometimes cuts out in the left earpiece') })}</div>
+        ${field({ name: 'defects_note', label: L('Autre défaut (texte libre)', 'Other defect (free text)'), value: it.defects_note, placeholder: L('Ex. : le son coupe parfois dans l\'écouteur gauche', 'E.g. sound sometimes cuts out in the left earpiece') })}
+        <div style="margin-top:10px"><b>${L('Photos des défauts', 'Defect photos')}</b><div class="muted sm">${L('Photographiez de près chaque rayure, fissure ou pièce abîmée, et dites ce qu\'on voit. Le client les voit dans l\'encadré « État ».', 'Take a close-up of each scratch, crack or damaged part and say what it shows. Customers see them in the "Condition" box.')}</div>
+          <div id="dph" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:8px"></div>
+          ${edit ? `<label class="btn sm" style="margin-top:8px">${icon('plus')}${L('Ajouter une photo de défaut', 'Add a defect photo')}<input type="file" accept="image/*" capture="environment" multiple id="dup" hidden></label>` : ''}</div></div>
       ${field({ name: 'new_price', label: L('Prix neuf (barré)', 'New price (crossed out)'), type: 'number', min: 0, value: it.new_price || '' })}
       ${field({ name: 'published', label: L('Visible sur la boutique en ligne', 'Visible on the online store'), type: 'checkbox', value: it.published })}${field({ name: 'featured', label: L('Coup de cœur (en tête de la boutique)', 'Featured'), type: 'checkbox', value: it.featured })}
       ${field({ name: 'description', label: L('L\'avis du technicien, en français', 'Technician notes, in French'), type: 'textarea', value: it.description, span: true })}
@@ -226,7 +229,18 @@ R('/web/item/:id', async (ctx) => {
     ctx.el.querySelectorAll('[data-k]').forEach((x) => (x.oninput = () => { specs[x.dataset.k][0] = x.value; }));
     ctx.el.querySelectorAll('[data-v]').forEach((x) => (x.oninput = () => { specs[x.dataset.v][1] = x.value; }));
     ctx.el.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { specs.splice(Number(b.dataset.rm), 1); drawSp(); })); };
-  drawPh(); drawSp();
+  let dphotos = (it.defect_photos || []).map((d) => ({ ...d }));
+  const drawDph = () => { ctx.el.querySelector('#dph').innerHTML = dphotos.map((d, i) => `<div style="border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff"><div style="position:relative;aspect-ratio:4/3;background:var(--surface2)"><img src="${esc(d.src)}" alt="" style="width:100%;height:100%;object-fit:cover">
+      ${edit ? `<button type="button" class="btn sm danger" data-ddel="${i}" style="position:absolute;top:4px;right:4px" aria-label="${L('Supprimer', 'Delete')}">✕</button>` : ''}</div>
+      <input class="in" data-dnote="${i}" value="${esc(d.note)}" placeholder="${L('Ex. : rayure coin haut gauche', 'E.g. scratch top left corner')}" style="border:0;border-top:1px solid var(--line);border-radius:0;width:100%" ${edit ? '' : 'readonly'} maxlength="140"></div>`).join('')
+      || `<div class="muted sm">${L('Aucune photo de défaut.', 'No defect photo.')}</div>`;
+    ctx.el.querySelectorAll('[data-ddel]').forEach((b) => (b.onclick = () => { dphotos.splice(Number(b.dataset.ddel), 1); drawDph(); }));
+    ctx.el.querySelectorAll('[data-dnote]').forEach((x) => (x.oninput = () => { dphotos[x.dataset.dnote].note = x.value; })); };
+  drawPh(); drawSp(); drawDph();
+  ctx.el.querySelector('#dup')?.addEventListener('change', async (e) => {
+    for (const file of [...e.target.files].slice(0, 8 - dphotos.length)) { try { dphotos.push({ src: await shrink(file), note: '' }); } catch (err) { showError(err); } }
+    e.target.value = ''; drawDph(); ctx.el.querySelector(`[data-dnote="${dphotos.length - 1}"]`)?.focus();
+  });
   ctx.el.querySelector('#addsp')?.addEventListener('click', () => { specs.push(['', '']); drawSp(); });
   ctx.el.querySelector('#up')?.addEventListener('change', async (e) => {
     for (const file of [...e.target.files].slice(0, 8 - photos.length)) { try { photos.push(await shrink(file)); } catch (err) { showError(err); } }
@@ -236,7 +250,7 @@ R('/web/item/:id', async (ctx) => {
     e.preventDefault(); const f = e.target;
     const web = { published: f.published.checked, featured: f.featured.checked, brand: f.brand.value, condition: f.condition.value, grade: ['occasion', 'reconditionne'].includes(f.condition.value) ? f.grade.value : '',
       defects: [...defects], defects_note: f.defects_note.value, origin: f.origin.value, warranty_months: f.warranty_months.value || 0, new_price: f.new_price.value || 0,
-      description: f.description.value, description_en: f.description_en.value, specs: specs.filter(([k]) => k.trim()), photos };
+      description: f.description.value, description_en: f.description_en.value, specs: specs.filter(([k]) => k.trim()), photos, defect_photos: dphotos };
     try {
       let id = it.id;
       if (isNew) {

@@ -121,6 +121,7 @@ export function migrateEshop3(db) {
     ALTER TABLE shop_web_settings ADD COLUMN om_merchant TEXT NOT NULL DEFAULT '';
     ALTER TABLE shop_web_settings ADD COLUMN merchant_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE shop_web_orders ADD COLUMN pay_declared_at TEXT;
+    ALTER TABLE shop_web_items ADD COLUMN defect_photos TEXT NOT NULL DEFAULT '[]';  -- [{src, note}]: close-ups of each defect
   `);
 }
 const MERCHANT = { mtn_momo: 'mtn_merchant', orange_money: 'om_merchant' };
@@ -154,12 +155,12 @@ function itemRows(db, cid, storeId, { publishedOnly, id } = {}) {
   const rows = db.all(`SELECT p.id, p.name, p.created_at, p.description pdesc, i.retail_price price, i.category_id, c.name category, i.barcode,
       COALESCE(w.published, 0) published, COALESCE(w.featured, 0) featured, COALESCE(w.brand, '') brand, COALESCE(w.condition, 'occasion') condition, COALESCE(w.grade, '') grade, COALESCE(w.defects, '[]') defects, COALESCE(w.defects_note, '') defects_note, COALESCE(w.description_en, '') description_en,
       COALESCE(w.origin, '') origin, COALESCE(w.warranty_months, 0) warranty_months, COALESCE(w.new_price, 0) new_price,
-      COALESCE(w.description, '') description, COALESCE(w.specs, '[]') specs, COALESCE(w.photos, '[]') photos,
+      COALESCE(w.description, '') description, COALESCE(w.specs, '[]') specs, COALESCE(w.photos, '[]') photos, COALESCE(w.defect_photos, '[]') defect_photos,
       COALESCE((SELECT qty FROM shop_stock WHERE store_id = ? AND product_id = p.id), 0) stock
     FROM shop_items i JOIN products p ON p.id = i.product_id LEFT JOIN shop_web_items w ON w.product_id = p.id LEFT JOIN shop_categories c ON c.id = i.category_id
     WHERE i.company_id = ? AND p.active = 1 ${publishedOnly ? 'AND w.published = 1' : ''} ${id ? 'AND p.id = ?' : ''} ORDER BY COALESCE(w.featured, 0) DESC, p.name`,
   ...[storeId || 0, cid, ...(id ? [id] : [])]);
-  return rows.map((r) => ({ ...r, specs: parse(r.specs, []), photos: parse(r.photos, []), defects: parse(r.defects, []), reserved: res[r.id] || 0, available: Math.max(0, Math.floor(r.stock - (res[r.id] || 0))), condition_label: CONDITIONS[r.condition] || r.condition }));
+  return rows.map((r) => ({ ...r, specs: parse(r.specs, []), photos: parse(r.photos, []), defect_photos: parse(r.defect_photos, []), defects: parse(r.defects, []), reserved: res[r.id] || 0, available: Math.max(0, Math.floor(r.stock - (res[r.id] || 0))), condition_label: CONDITIONS[r.condition] || r.condition }));
 }
 
 function publicItem(r, full) {
@@ -167,7 +168,8 @@ function publicItem(r, full) {
     origin: r.origin, warranty_months: r.warranty_months, available: r.available, featured: r.featured, photo: r.photos[0] || '', photo2: r.photos[1] || '',
     list_price: r.list_price ?? r.price, was_price: r.was_price || 0, promo_label: r.promo_label || '', promo_ends: r.promo_ends || null, deal: !!r.deal, offer: !!r.offer_id,
     rating: r.rating || 0, reviews: r.reviews || 0, comments: r.comments || 0, created_at: r.created_at };
-  if (full) Object.assign(o, { photos: r.photos, specs: r.specs, description: r.description || r.pdesc, description_en: r.description_en });
+  o.n_defect_photos = r.defect_photos.length;
+  if (full) Object.assign(o, { defect_photos: r.defect_photos, photos: r.photos, specs: r.specs, description: r.description || r.pdesc, description_en: r.description_en });
   return o;
 }
 
@@ -394,7 +396,7 @@ export function eshopRoutes(r, { db, bus, momo }) {
   });
   r.get('/api/shop/web/items', requirePerm('read'), (ctx) => {
     const c = cid(ctx); const st = webSettings(db, c);
-    return itemRows(db, c, st.store_id).map((i) => ({ ...i, photo: i.photos[0] || '', photos: undefined, n_photos: i.photos.length, specs: undefined }));
+    return itemRows(db, c, st.store_id).map((i) => ({ ...i, photo: i.photos[0] || '', photos: undefined, defect_photos: undefined, n_photos: i.photos.length, specs: undefined }));
   });
   r.get('/api/shop/web/items/:id', requirePerm('read'), (ctx) => {
     const c = cid(ctx); const [it] = itemRows(db, c, webSettings(db, c).store_id, { id: Number(ctx.params.id) });
@@ -408,6 +410,10 @@ export function eshopRoutes(r, { db, bus, momo }) {
     const cur = db.get('SELECT * FROM shop_web_items WHERE product_id = ?', id);
     const photos = Array.isArray(b.photos) ? b.photos.filter((p) => typeof p === 'string' && /^(data:image\/(jpeg|png|webp|svg\+xml);base64,|https?:\/\/|\/)/.test(p)).slice(0, 8) : parse(cur.photos, []);
     if (photos.reduce((t, p) => t + p.length, 0) > 4_000_000) throw bad('photos', 'Photos trop lourdes : 8 photos de 500 Ko au maximum');
+    const okSrc = (p) => typeof p === 'string' && /^(data:image\/(jpeg|png|webp|svg\+xml);base64,|https?:\/\/|\/)/.test(p);
+    const dphotos = Array.isArray(b.defect_photos) ? b.defect_photos.filter((d) => d && okSrc(d.src)).slice(0, 8).map((d) => ({ src: d.src, note: str(d.note, 140) })) : parse(cur.defect_photos, []);
+    if ([...photos, ...dphotos.map((d) => d.src)].reduce((t, p) => t + p.length, 0) > 7_000_000) throw bad('photos', 'Photos trop lourdes : réduisez le nombre de photos');
+    db.run('UPDATE shop_web_items SET defect_photos = ? WHERE product_id = ?', JSON.stringify(dphotos), id);
     const specs = Array.isArray(b.specs) ? b.specs.filter((s) => Array.isArray(s) && s[0]).slice(0, 30).map(([k, v]) => [str(k, 60), str(v, 200)]) : parse(cur.specs, []);
     const defects = Array.isArray(b.defects) ? [...new Set(b.defects.filter((k) => DEFECTS[k]))] : parse(cur.defects, []);
     const grade = b.grade === undefined ? cur.grade : (b.grade && GRADES[b.grade] ? b.grade : '');

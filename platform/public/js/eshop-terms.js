@@ -52,6 +52,9 @@ export const DEFECT_GROUPS = { work: { fr: 'Ce qui ne marche pas bien', en: 'Wha
 
 /** Common catalogue words, French → English. Longest phrases are tried first. */
 const GLOSSARY = {
+  // defect photo notes
+  'Rayure fine sur l\'écran, visible écran éteint': 'Fine scratch on the screen, visible when it is off', 'Vitre fissurée en haut à droite': 'Cracked glass, top right',
+  'Petit choc et traces sur le coin': 'Small dent and marks on the corner', 'Touche E usée, elle fonctionne': 'Worn E key, it works', 'Verre de l\'appareil photo arrière fissuré': 'Cracked rear camera glass',
   // categories
   'Ordinateurs portables': 'Laptops', 'Tablettes': 'Tablets', 'Télévisions': 'TVs', 'Consoles et jeux': 'Consoles & games', 'Montres connectées': 'Smartwatches',
   'Ordinateurs de bureau': 'Desktop computers', 'Écrans et moniteurs': 'Monitors & screens', 'Imprimantes et scanners': 'Printers & scanners', 'Projecteurs': 'Projectors',

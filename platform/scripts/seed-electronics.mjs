@@ -8,7 +8,7 @@ import { createApp } from '../app.js';
 import { createCompany } from '../core/routes.js';
 import { hashPassword } from '../core/auth.js';
 import { now } from '../core/schema.js';
-import { photosFor } from './demo-photos.mjs';
+import { photosFor, defectShotsFor } from './demo-photos.mjs';
 
 const dataDir = process.env.DATA_DIR || path.resolve('data');
 const env = { ...process.env, MODULES: 'shop', MOMO_MODE: process.env.MOMO_MODE || 'simulation' };
@@ -210,7 +210,7 @@ for (const [c, name, price, cost, s, qty, w] of ITEMS) {
   const cond = w.condition === 'neuf' ? 'neuf' : w.pieces ? 'pieces' : w.refurb ? 'reconditionne' : 'occasion';
   await put(`/api/shop/web/items/${it.id}`, { published: true, featured: !!w.featured, brand: w.brand, condition: cond, grade: ['neuf', 'pieces'].includes(cond) ? '' : w.condition, defects: w.defects || [],
     description_en: w.en || DESC_EN[name] || '', origin: w.origin, warranty_months: w.warranty, new_price: w.new_price || 0,
-    description: w.desc, specs: w.specs, photos: photosFor(w.kind, w.color, w) });
+    description: w.desc, specs: w.specs, photos: photosFor(w.kind, w.color, w), defect_photos: defectShotsFor(w.defects) });
   items.push({ ...it, price, cost, qty, s, c });
 }
 // Stock arrives through supplier orders (creates the supplier bills in Compta)
